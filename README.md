@@ -91,3 +91,7 @@ FlexTFTP.exe
 Create 'alias.flextftp' file within
 flash file folder and add path alias
 as text.
+
+## Contributing
+
+FlexTFTP uses English for all contributions and project communication. [Contribution guidelines](CONTRIBUTING.md)

@@ -101,7 +101,7 @@ v3.3
 
 v3.2
 ----
-* Added type dependend Auto Path option
+* Added the type-dependent Auto Path option
 
 v3.1
 ----

@@ -38,7 +38,7 @@
             this.checkBoxUpdateBetaRing = new System.Windows.Forms.CheckBox();
             this.labelSessionStatisticsTime = new System.Windows.Forms.Label();
             this.labelSessionStatisticsBytes = new System.Windows.Forms.Label();
-            this.labelSessionStatisticsTitel = new System.Windows.Forms.Label();
+            this.labelSessionStatisticsTitle = new System.Windows.Forms.Label();
             this.checkBoxAutoUpdate = new System.Windows.Forms.CheckBox();
             this.updateCheck = new System.Windows.Forms.CheckBox();
             this.label5 = new System.Windows.Forms.Label();
@@ -138,7 +138,7 @@
             this.General.Controls.Add(this.checkBoxUpdateBetaRing);
             this.General.Controls.Add(this.labelSessionStatisticsTime);
             this.General.Controls.Add(this.labelSessionStatisticsBytes);
-            this.General.Controls.Add(this.labelSessionStatisticsTitel);
+            this.General.Controls.Add(this.labelSessionStatisticsTitle);
             this.General.Controls.Add(this.checkBoxAutoUpdate);
             this.General.Controls.Add(this.updateCheck);
             this.General.Controls.Add(this.label5);
@@ -202,15 +202,15 @@
             this.labelSessionStatisticsBytes.TabIndex = 6;
             this.labelSessionStatisticsBytes.Text = "size";
             // 
-            // labelSessionStatisticsTitel
+            // labelSessionStatisticsTitle
             // 
-            this.labelSessionStatisticsTitel.AutoSize = true;
-            this.labelSessionStatisticsTitel.Font = new System.Drawing.Font("Microsoft Sans Serif", 6.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.labelSessionStatisticsTitel.Location = new System.Drawing.Point(6, 143);
-            this.labelSessionStatisticsTitel.Name = "labelSessionStatisticsTitel";
-            this.labelSessionStatisticsTitel.Size = new System.Drawing.Size(81, 12);
-            this.labelSessionStatisticsTitel.TabIndex = 5;
-            this.labelSessionStatisticsTitel.Text = "Session statistics:";
+            this.labelSessionStatisticsTitle.AutoSize = true;
+            this.labelSessionStatisticsTitle.Font = new System.Drawing.Font("Microsoft Sans Serif", 6.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.labelSessionStatisticsTitle.Location = new System.Drawing.Point(6, 143);
+            this.labelSessionStatisticsTitle.Name = "labelSessionStatisticsTitle";
+            this.labelSessionStatisticsTitle.Size = new System.Drawing.Size(81, 12);
+            this.labelSessionStatisticsTitle.TabIndex = 5;
+            this.labelSessionStatisticsTitle.Text = "Session statistics:";
             // 
             // checkBoxAutoUpdate
             // 
@@ -517,7 +517,7 @@
             this.checkBoxRestoreAutoPath.Name = "checkBoxRestoreAutoPath";
             this.checkBoxRestoreAutoPath.Size = new System.Drawing.Size(157, 17);
             this.checkBoxRestoreAutoPath.TabIndex = 7;
-            this.checkBoxRestoreAutoPath.Text = "Type dependend Auto Path";
+            this.checkBoxRestoreAutoPath.Text = "Type-dependent Auto Path";
             this.checkBoxRestoreAutoPath.UseVisualStyleBackColor = true;
             // 
             // checkBoxRestoreHistory
@@ -724,7 +724,7 @@
         private System.Windows.Forms.CheckBox checkBoxAutoUpdate;
         private System.Windows.Forms.Label labelSessionStatisticsTime;
         private System.Windows.Forms.Label labelSessionStatisticsBytes;
-        private System.Windows.Forms.Label labelSessionStatisticsTitel;
+        private System.Windows.Forms.Label labelSessionStatisticsTitle;
         private System.Windows.Forms.CheckBox checkBoxUpdateBetaRing;
         private System.Windows.Forms.Label labelCurrentVersion;
         private System.Windows.Forms.Label labelNewestVersion;
