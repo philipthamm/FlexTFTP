@@ -1,4 +1,4 @@
-﻿using FlexTFTP.Properties;
+using FlexTFTP.Properties;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
@@ -21,7 +21,7 @@ namespace FlexTFTP
             _ipAutoCompleteList = new AutoCompleteList(textBoxAddress);
             _lockedSettingsHistory = new LockedSettingsHistory();
             _fileWatcher = new FileWatcher(this);
-            _onlineChecker = new OnlineChecker(null, OnlineCheckerCallback);
+            _onlineChecker = new OnlineChecker(OnlineCheckerCallback);
 
             Text += " " + Utils.CurrentVersionString;
 #if DEBUG
@@ -29,7 +29,7 @@ namespace FlexTFTP
 #endif
 
             OutputBox.AddLine(Resources.Changelog, FontFamily.GenericMonospace, 7F, false);
-            OutputBox.LoadClearWaepon();
+            OutputBox.ClearOnNextWrite();
 
             // Load all known paths for autocompletion
             //----------------------------------------
@@ -135,18 +135,14 @@ namespace FlexTFTP
         private void FlexTftpForm_FormClosing(object sender, FormClosingEventArgs e)
         {
             StopUpdateChecks();
+            CancelFpgaCheck();
 
-            // Stop file watcher
-            //------------------
-            _fileWatcher.ClearFile();
+            _fileWatcher.Dispose();
+            _onlineChecker.Dispose();
         }
 
         private void FlexTFTPForm_FormClosed(object sender, FormClosedEventArgs e)
         {
-            // Stop all running tasks
-            //-----------------------
-            _onlineChecker.StopCyclicCheck();
-
             // Statistics
             //-----------
             Settings.Default.totalBytesTransfered = Transfer.TransferTotalKiloByte * 1024;
@@ -158,7 +154,7 @@ namespace FlexTFTP
 
             // Cleanup Transfer
             //-----------------
-            Transfer.Cleanup();
+            Transfer.Dispose();
 
             if (Left > -1000 && Top > -1000)
             {
@@ -188,6 +184,7 @@ namespace FlexTFTP
             Settings.Default.Save();
 
             UserData.Backup(_historyFolderPath);
+            OutputBox.Dispose();
         }
     }
 }

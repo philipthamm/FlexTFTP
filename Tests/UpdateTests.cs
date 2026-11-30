@@ -4,7 +4,6 @@ using System.Text.Json;
 using Velopack;
 using Velopack.Locators;
 using Velopack.Sources;
-using Assert = NUnit.Framework.Assert;
 
 namespace Tests;
 

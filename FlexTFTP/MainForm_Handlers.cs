@@ -1,12 +1,6 @@
-﻿using FlexTFTP.Properties;
-using System;
-using System.Collections.Generic;
-using System.Configuration;
+using FlexTFTP.Properties;
 using System.Diagnostics;
-using System.Drawing;
-using System.IO;
 using System.Net;
-using System.Windows.Forms;
 
 namespace FlexTFTP
 {
@@ -54,14 +48,7 @@ namespace FlexTFTP
 
             OutputBox.AddLine("Starting manual FPGA compatibility check...", Color.Black, true);
             
-            // Start check and get cancellation token
-            var cancellationToken = FpgaCompatibilityChecker.StartCheck(this);
-            SetTransferStateButtonText("Cancel FPGA");
-            
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                FpgaCompatibilityChecker.CheckCompatibilityAsync(ipAddress, OutputBox, null, this, cancellationToken);
-            });
+            StartFpgaCheck(ipAddress, null);
         }
 
         private void outputTextBox_LinkClicked(object sender, LinkClickedEventArgs e)
@@ -88,16 +75,11 @@ namespace FlexTFTP
 
         private void buttonDownload_Click(object sender, EventArgs e)
         {
-            // Check if FPGA check is in progress first
-            if (FpgaCompatibilityChecker.IsInProgress())
-            {
-                FpgaCompatibilityChecker.CancelCheck();
-                // Note: Button text will be reset to "Download" by StopCheck() in FpgaCompatibilityChecker
+            if (CancelFpgaCheck())
                 return;
-            }
 
             // Handle transfer (either start or cancel)
-            if (Transfer.ToggleState(_openedPath, _targetPath, textBoxAddress.Text, int.Parse(maskedTextBoxPort.Text)))
+            if (Transfer.ToggleState(CurrentTransferRequest()))
             {
                 _pathAutoCompleteList.AddEntry(_targetPath);
                 _ipAutoCompleteList.AddEntry(textBoxAddress.Text);
@@ -121,11 +103,11 @@ namespace FlexTFTP
 
             if (autoPathCheckBox.Checked)
             {
-                string parsedPath = TargetPathParser.GetTargetPath(_openedPath);
+                string? parsedPath = TargetPathParser.GetTargetPath(_openedPath);
 
                 if (parsedPath != null && !_targetPath.Equals(parsedPath))
                 {
-                    SetAutoPath(parsedPath);
+                    ApplyAutoPath(parsedPath);
                 }
             }
 
@@ -170,8 +152,8 @@ namespace FlexTFTP
             if (textBoxAddress.Text.Length >= 7)
             {
                 _currentOnlineState = false;
-                OnlineStateChangeInvoker();
-                _onlineChecker.ChangeAddress(_currentIpAddress);
+                RefreshOnlineIndicator();
+                _onlineChecker.Address = _currentIpAddress;
                 Settings.Default.HostAddress = textBoxAddress.Text;
                 Settings.Default.Save();
             }
@@ -212,7 +194,7 @@ namespace FlexTFTP
 
             if (Settings.Default.AutoPath && !oldPath.Equals(textBoxPath.Text))
             {
-                string parsedPath = TargetPathParser.GetTargetPath(_openedPath);
+                string? parsedPath = TargetPathParser.GetTargetPath(_openedPath);
 
                 if (parsedPath != null && !_targetPath.Equals(parsedPath))
                 {
@@ -224,11 +206,14 @@ namespace FlexTFTP
             CheckPresetActive();
         }
 
+        private TransferRequest CurrentTransferRequest() =>
+            new(_openedPath, _targetPath, textBoxAddress.Text, int.Parse(maskedTextBoxPort.Text));
+
         private void ToggleKeyDown(object sender, KeyEventArgs e)
         {
             if (!string.IsNullOrEmpty(_openedPath) && GetKeyState(Keys.Return) < 0 && (e.KeyCode == Keys.Return))
             {
-                Transfer.StartTransfer(_openedPath, _targetPath, textBoxAddress.Text, int.Parse(maskedTextBoxPort.Text));
+                Transfer.StartTransfer(CurrentTransferRequest());
                 e.SuppressKeyPress = true;
             }
             else if (e.KeyCode == Keys.Escape)
@@ -273,58 +258,8 @@ namespace FlexTFTP
             }
         }
 
-        private void pictureBoxPreset1_Click(object sender, EventArgs e)
-        {
-            if (textBoxAddress.Text != Settings.Default.Preset1Address)
-            {
-                textBoxAddress.Text = Settings.Default.Preset1Address;
-            }
+        private void pictureBoxPreset1_Click(object sender, EventArgs e) => ApplyPreset(TransferPreset.First);
 
-            if (!Settings.Default.Preset1AutoPath && textBoxPath.Text != Settings.Default.Preset1Path)
-            {
-                textBoxPath.Text = Settings.Default.Preset1Path;
-            }
-
-            if (Settings.Default.AutoPath != Settings.Default.Preset1AutoPath)
-            {
-                SetSettingAutoPath(Settings.Default.Preset1AutoPath);
-            }
-
-            if (maskedTextBoxPort.Text != Settings.Default.Preset1Port)
-            {
-                maskedTextBoxPort.Text = Settings.Default.Preset1Port;
-            }
-
-            LockSettings();
-
-            CheckPresetActive();
-        }
-
-        private void pictureBox2_Click_1(object sender, EventArgs e)
-        {
-            if (textBoxAddress.Text != Settings.Default.Preset2Address)
-            {
-                textBoxAddress.Text = Settings.Default.Preset2Address;
-            }
-
-            if (!Settings.Default.Preset2AutoPath && textBoxPath.Text != Settings.Default.Preset2Path)
-            {
-                textBoxPath.Text = Settings.Default.Preset2Path;
-            }
-
-            if (Settings.Default.AutoPath != Settings.Default.Preset2AutoPath)
-            {
-                SetSettingAutoPath(Settings.Default.Preset2AutoPath);
-            }
-
-            if (maskedTextBoxPort.Text != Settings.Default.Preset2Port)
-            {
-                maskedTextBoxPort.Text = Settings.Default.Preset2Port;
-            }
-
-            LockSettings();
-
-            CheckPresetActive();
-        }
+        private void pictureBox2_Click_1(object sender, EventArgs e) => ApplyPreset(TransferPreset.Second);
     }
 }

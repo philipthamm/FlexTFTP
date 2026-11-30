@@ -115,7 +115,7 @@ public partial class FlexTftpForm
     private void RestartForUpdate()
     {
         if (_readyUpdate is not { } package || _settingsOpen || !Enabled ||
-            Transfer.InProgress() || FpgaCompatibilityChecker.IsInProgress())
+            Transfer.InProgress() || IsFpgaCheckInProgress)
             return;
 
         try

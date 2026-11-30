@@ -1,82 +1,43 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Text;
 
-namespace FlexTFTP
+namespace FlexTFTP;
+
+internal static class SRecord
 {
-    class SRecord
+    internal static string? ReadFirstHeader(string file)
     {
-        const string SrecordTypeS0 = "S0";
+        using var reader = Open(file);
+        return ReadHeader(reader.ReadLine());
+    }
 
-        readonly string _file;
-
-        public SRecord(string file)
+    internal static List<string> ReadKnownHeaders(string file)
+    {
+        using var reader = Open(file);
+        var headers = new List<string>();
+        while (reader.ReadLine() is { } line)
         {
-            _file = file;
+            string? header = ReadHeader(line);
+            if (header != null && TargetPathParser.GetPathByName(header) != null)
+                headers.Add(header);
         }
 
-        private string HexToString(string hexString)
-        {
-            int i;
-            Byte[] asciiBytes = new Byte[hexString.Length/2];
+        return headers;
+    }
 
-            for(i = 0; i < hexString.Length/2; i++)
-            {
-                string hexPair = hexString.Substring(2*i, 2);
-                asciiBytes[i] = Convert.ToByte(hexPair, 16);
-            }
+    private static StreamReader Open(string file) =>
+        new(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
 
-            var str = Encoding.ASCII.GetString(asciiBytes);
+    private static string? ReadHeader(string? line)
+    {
+        if (line == null || !line.StartsWith("S0"))
+            return null;
 
-            return str;
-        }
+        // Skip the record type, length, address, and trailing checksum.
+        var hex = line.AsSpan(8, line.Length - 10);
+        var bytes = new byte[hex.Length / 2];
+        for (int i = 0; i < bytes.Length; i++)
+            bytes[i] = byte.Parse(hex.Slice(2 * i, 2), System.Globalization.NumberStyles.AllowHexSpecifier);
 
-        public string GetHeaderEntry()
-        {
-            string headerData = null;
-
-            using (var fs = new FileStream(_file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (var streamReader = new StreamReader(fs))
-            {
-
-                var line = streamReader.ReadLine();
-                if (line != null && line.StartsWith(SrecordTypeS0))
-                {
-                    headerData = HexToString(line.Substring(8, line.Length - 10));
-                }
-                streamReader.Close();
-                fs.Close();
-            }
-            return headerData;
-        }
-
-        public List<string> GetHeaderPathList()
-        {
-            List<string> headers = new List<string>();
-            string line;
-
-            using (var fs = new FileStream(_file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (var streamReader = new StreamReader(fs))
-            {
-
-                while ((line = streamReader.ReadLine()) != null)
-                {
-                    if (!line.StartsWith(SrecordTypeS0)) continue;
-
-                    var headerText = HexToString(line.Substring(8, line.Length - 10));
-
-                    string targetPath = TargetPathParser.GetPathByName(headerText);
-                    if (targetPath != null)
-                    {
-                        headers.Add(headerText);
-                    }
-                }
-
-                streamReader.Close();
-                fs.Close();
-            }
-            return headers;
-        }
+        return Encoding.ASCII.GetString(bytes);
     }
 }

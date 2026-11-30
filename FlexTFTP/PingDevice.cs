@@ -1,28 +1,16 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Net.NetworkInformation;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace FlexTFTP
 {
-    class PingDevice
+    internal static class PingDevice
     {
         // Copied from: https://stackoverflow.com/questions/11800958/using-ping-in-c-sharp
-        private static IPStatus PingHost(string nameOrAddress)
+        internal static IPStatus PingHost(string nameOrAddress)
         {
             try
             {
-                using (Ping ping = new Ping())
-                {
-                    PingReply reply = ping.Send(nameOrAddress, 1000);
-                    if (reply == null)
-                    {
-                        return IPStatus.Unknown;
-                    }
-                    return reply.Status;
-                }
+                using var ping = new Ping();
+                return ping.Send(nameOrAddress, 1000)?.Status ?? IPStatus.Unknown;
             }
             catch (Exception)
             {

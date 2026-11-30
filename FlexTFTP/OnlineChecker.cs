@@ -1,105 +1,67 @@
-﻿using System;
 using System.Net;
 using System.Net.NetworkInformation;
-using System.Threading;
 
-namespace FlexTFTP
+namespace FlexTFTP;
+
+internal sealed class OnlineChecker(Action<IPAddress, bool> onResult) : IDisposable
 {
-    class OnlineChecker
+    private CancellationTokenSource? _check;
+
+    internal IPAddress? Address { get; set; }
+
+    internal void Start(int intervalMs)
     {
-        readonly Action<IPAddress, bool> _callback;
-        IPAddress _address;
-        Thread _cyclicThread;
-        int _cyclicIntervalMs;
+        Stop();
+        if (intervalMs <= 0)
+            return;
 
-        public OnlineChecker(IPAddress address, Action<IPAddress, bool> callback)
+        var check = new CancellationTokenSource();
+        _check = check;
+        _ = CheckOnlineAsync(intervalMs, check);
+    }
+
+    internal void Stop()
+    {
+        var previous = _check;
+        _check = null;
+        previous?.Cancel();
+    }
+
+    public void Dispose() => Stop();
+
+    private async Task CheckOnlineAsync(int intervalMs, CancellationTokenSource check)
+    {
+        using (check)
         {
-            _address = address;
-            _callback = callback;
-        }
-
-        public void ChangeAddress(IPAddress address)
-        {
-            _address = address;
-        }
-
-        public void SetCyclicInterval(int intervalMs)
-        {
-            if(0 == intervalMs)
-            {
-                return;
-            }
-            _cyclicIntervalMs = intervalMs;
-        }
-
-        public void StartCyclicCheck(int intervalMs)
-        {
-            if (0 == intervalMs)
-            {
-                return;
-            }
-
-            StopCyclicCheck();
-
-            _cyclicIntervalMs = intervalMs;
-
-            if (_cyclicThread == null || _cyclicThread.ThreadState == ThreadState.Aborted ||
-                _cyclicThread.ThreadState == ThreadState.AbortRequested)
-            { 
-                _cyclicThread = new Thread(AsyncOnlineCyclicCheck);
-                _cyclicThread.Start();
-            }
-        }
-
-        public void StopCyclicCheck()
-        {
-            if(_cyclicThread != null)
-            {
-                _cyclicIntervalMs = 0;
-            }
-        }
-
-        public void StartCheckOnce()
-        {
-            Thread thread = new Thread(AsyncOnlineCheck);
-            thread.Start();
-        }
-
-        private void AsyncOnlineCyclicCheck()
-        {
-            while(true)
-            {
-                if(_cyclicIntervalMs == 0)
-                {
-                    return; // Stop thread
-                }
-
-                AsyncOnlineCheck();
-
-                Thread.Sleep(_cyclicIntervalMs);
-            }
-            // ReSharper disable once FunctionNeverReturns
-        }
-
-        private void AsyncOnlineCheck()
-        {
-            if(_address == null)
-            {
-                return;
-            }
-
-            //Utils.ClearArpTable(); // Clearing ARP cache each time we ping is too heavy...
-
             try
             {
-                Ping p = new Ping();
-                PingReply reply = p.Send(_address);
+                while (!check.IsCancellationRequested)
+                {
+                    if (Address is { } address)
+                    {
+                        try
+                        {
+                            using var ping = new Ping();
+                            var reply = await ping.SendPingAsync(address);
+                            if (!check.IsCancellationRequested && Equals(address, Address))
+                                onResult(address, reply.Status == IPStatus.Success);
+                        }
+                        catch (Exception error) when (error is PingException or ArgumentException)
+                        {
+                            // Try the same address again on the next check.
+                        }
+                    }
 
-                _callback(_address, reply != null && reply.Status == IPStatus.Success);
+                    await Task.Delay(intervalMs, check.Token);
+                }
             }
-            catch (Exception)
+            catch (OperationCanceledException) when (check.IsCancellationRequested)
             {
-                // ignored
+            }
+            finally
+            {
+                if (_check == check)
+                    _check = null;
             }
         }
     }

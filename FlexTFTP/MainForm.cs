@@ -1,32 +1,26 @@
-﻿using FlexTFTP.Properties;
+using FlexTFTP.Properties;
 using Microsoft.WindowsAPICodePack.Taskbar;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Drawing;
-using System.IO;
 using System.Net;
-using System.Windows.Forms;
 
 namespace FlexTFTP
 {
     public partial class FlexTftpForm : Form
     {
-        private string _openedPath;
+        private string _openedPath = "";
         private string _targetPath = "";
-        public Transfer Transfer;
+        internal Transfer Transfer { get; private set; } = null!;
         private string? _processedPath;
         private readonly string _historyFolderPath;
         private readonly string _pathAutoCompleteHistoryFilePath;
         private readonly string _ipAutoCompleteHistoryFilePath;
         private readonly string _lockedSettingsHistoryFilePath;
-        private AutoCompleteList _pathAutoCompleteList;
-        private AutoCompleteList _ipAutoCompleteList;
-        private LockedSettingsHistory _lockedSettingsHistory;
+        private AutoCompleteList _pathAutoCompleteList = null!;
+        private AutoCompleteList _ipAutoCompleteList = null!;
+        private LockedSettingsHistory _lockedSettingsHistory = null!;
         private bool _settingsLocked;
-        private FileWatcher _fileWatcher;
-        private OnlineChecker _onlineChecker;
-        private IPAddress _currentIpAddress;
+        private FileWatcher _fileWatcher = null!;
+        private OnlineChecker _onlineChecker = null!;
+        private IPAddress? _currentIpAddress;
         private bool _currentOnlineState;
         private bool _activeError = false;
         
@@ -61,12 +55,12 @@ namespace FlexTFTP
             if (Settings.Default.OnlineCheck)
             {
                 pictureBoxOnlineState.Image = Resources.disconnected;
-                _onlineChecker.StartCyclicCheck(Settings.Default.OnlineCheckIntervalMs);
+                _onlineChecker.Start(Settings.Default.OnlineCheckIntervalMs);
             }
             else
             {
                 pictureBoxOnlineState.Image = null;
-                _onlineChecker.StopCyclicCheck();
+                _onlineChecker.Stop();
             }
 
             // Presets
@@ -78,7 +72,7 @@ namespace FlexTFTP
             RefreshUpdateSettings();
         }
 
-        public OutputBox OutputBox { get; set; }
+        internal OutputBox OutputBox { get; private set; } = null!;
 
         private void CheckTextBox(TextBox textBox)
         {
@@ -96,16 +90,8 @@ namespace FlexTFTP
 
         public void SetProgress(int value)
         {
-            //if(value == 0)
-            //{
-            //    progressBarDownload.DisplayStyle = ProgressBarDisplayText.CustomText;
-            //    progressBarDownload.CustomText = "";
-            //}
-            //else
-            {
-                progressBarDownload.DisplayStyle = ProgressBarDisplayText.Percentage;
-                progressBarDownload.Value = value;
-            }
+            progressBarDownload.DisplayStyle = ProgressBarDisplayText.Percentage;
+            progressBarDownload.Value = value;
         }
 
         public void ShowConnectScreen(bool show)
@@ -132,146 +118,6 @@ namespace FlexTFTP
 
             textBoxPath.Text = path;
             _targetPath = path;
-        }
-
-        public void SetAutoPath(string filePath)
-        {
-            string parsedPath = TargetPathParser.GetTargetPath(_openedPath);
-            if (parsedPath == null)
-            {
-                OutputBox.AddLine("Warning: Could not determine target path!", Color.Orange, true);
-                SetTargetPath("");
-            }
-            else
-            {
-                OutputBox.Add("Auto path: ");
-                OutputBox.AddLine(parsedPath, Color.Green);
-                SetTargetPath(parsedPath);
-
-                // Get list of all headers in file.
-                // If multiple header found we have to inform user
-                //------------------------------------------------
-                double len = new FileInfo(_openedPath).Length;
-                int minSize = Settings.Default.MultiFileMinSize;
-                if (len >= minSize)
-                {
-                    SRecord srecord = new SRecord(_openedPath);
-                    List<string> multiHeaders = srecord.GetHeaderPathList();
-                    if (multiHeaders.Count > 1)
-                    {
-                        OutputBox.AddLine("This file contains multiple flash images:");
-                        foreach (var header in multiHeaders)
-                        {
-                            String flashPath = TargetPathParser.GetPathByName(header);
-                            OutputBox.AddLine(header + " -> " + flashPath);
-                        }
-                    }
-                }
-            }
-        }
-
-        public void SetFilePath(string filePath)
-        {
-            string previousTargetPath = _targetPath;
-
-            // Prevent event loop by loosing focus
-            if (filePath.Equals(_processedPath))
-            {
-                return;
-            }
-
-            _processedPath = filePath;
-            string parsedPath = TargetPathParser.GetTargetPath(filePath);
-
-
-            if (filePath.Equals(_openedPath) && OutputBox.PathIsKnown(filePath))
-            {
-                _processedPath = null;
-
-                if (Settings.Default.AutoPath)
-                {
-                    if (parsedPath != null && !_targetPath.Equals(parsedPath))
-                    {
-                        SetAutoPath(filePath);
-                    }
-                }
-                return;
-            }
-
-            if(!File.Exists(filePath))
-            {
-                if (filePath.Length > 0)
-                {
-                    OutputBox.AddLine("Error: File does not exist!", Color.Red, true);
-                }
-                _processedPath = null;
-                _activeError = true;
-                return;
-            }
-
-            CheckTextBox(textBoxFilePath);
-            _openedPath = filePath;
-            textBoxFilePath.Text = filePath;
-
-            // Scroll right
-            textBoxFilePath.Select(textBoxFilePath.Text.Length, 0);
-            textBoxFilePath.Focus();
-            outputTextBox.Focus();
-
-            OutputBox.AddLine("Opened file:");
-            OutputBox.AddFilePath(filePath);
-
-            // Show file size
-            double fileSizeBytes = new FileInfo(filePath).Length;
-            DateTime lastWriteTime = File.GetLastWriteTime(filePath);
-            string lastWriteString = lastWriteTime.ToString("dd.MM.yyyy - HH:mm:ss");
-            OutputBox.AddLine("Size: " + Utils.GetReadableSize(fileSizeBytes));
-            OutputBox.AddLine("Last Save: " + lastWriteString);
-
-            // Parse S-Record target path
-            //---------------------------
-
-            // If type-dependent Auto Path is enabled, switching base targets
-            // (such as from cpu/application/3 to fpga/application) re-enables Auto Path.
-            bool autoPathReenabled = false;
-            if (!Settings.Default.AutoPath && Settings.Default.TypeDependendAutpPath && 
-                parsedPath != null && previousTargetPath != null && parsedPath.Length > 0 && previousTargetPath.Length > 0)
-            {
-                string previousTargetPathPart = Utils.GetStringBeforeSecondSlash(previousTargetPath);
-                string currentTargetPathPart = Utils.GetStringBeforeSecondSlash(parsedPath);
-
-                if(previousTargetPathPart != currentTargetPathPart)
-                {
-                    autoPathReenabled = true;
-                    SetSettingAutoPath(true); // This will cause SetAutoPath() -> Skip the call below
-                }
-            }
-            if (Settings.Default.AutoPath && !autoPathReenabled)
-            {
-                SetAutoPath(_openedPath);
-            }
-
-            _processedPath = null;
-
-            // Handle Locked Settings
-            //-----------------------
-            LockedSettings lockedSettings = _lockedSettingsHistory.GetEntry(_openedPath);
-            if(lockedSettings != null)
-            {
-                LoadLockedSettings(lockedSettings);
-            }
-            else
-            {
-                UnlockSettings();
-            }
-
-            // Register file at FileWatcher
-            //-----------------------------
-            _fileWatcher.SetFile(_openedPath);
-
-            // Save as last opened file
-            Settings.Default.LastOpenedFile = _openedPath;
-            Settings.Default.Save();
         }
 
         private void LockSettings()
@@ -318,65 +164,48 @@ namespace FlexTFTP
 
         private void OnlineCheckerCallback(IPAddress address, bool online)
         {
-            // Check if result of previous IP address
-            if(!Equals(address, _currentIpAddress))
-            {
+            if (!Equals(address, _currentIpAddress) || _currentOnlineState == online)
                 return;
-            }
-
-            // Ignore same online state
-            if(_currentOnlineState == online)
-            {
-                return;
-            }
 
             _currentOnlineState = online;
-
-            Invoke(new MethodInvoker(OnlineStateChangeInvoker));
+            RefreshOnlineIndicator();
         }
 
-        private void OnlineStateChangeInvoker()
+        private void RefreshOnlineIndicator()
         {
-            if(Settings.Default.OnlineCheck)
-            {
+            if (Settings.Default.OnlineCheck)
                 pictureBoxOnlineState.Image = _currentOnlineState ? Resources.connected : Resources.disconnected;
-            }
         }
 
         private void CheckPresetActive()
         {
-            // Preset 1
-            //---------
-            if (textBoxAddress.Text != Settings.Default.Preset1Address ||
-                (!Settings.Default.Preset1AutoPath && textBoxPath.Text != Settings.Default.Preset1Path) ||
-                Settings.Default.AutoPath != Settings.Default.Preset1AutoPath ||
-                maskedTextBoxPort.Text != Settings.Default.Preset1Port)
-            {
-                pictureBoxPreset1.Image = Resources.preset1_inactive;
-            }
-            else
-            {
-                pictureBoxPreset1.Image = Resources.preset1_active;
-            }
+            pictureBoxPreset1.Image = IsPresetActive(TransferPreset.First) ? Resources.preset1_active : Resources.preset1_inactive;
+            pictureBoxPreset2.Image = IsPresetActive(TransferPreset.Second) ? Resources.preset2_active : Resources.preset2_inactive;
+        }
 
-            // Preset 2
-            //---------
-            if (textBoxAddress.Text != Settings.Default.Preset2Address ||
-                (!Settings.Default.Preset2AutoPath && textBoxPath.Text != Settings.Default.Preset2Path) ||
-                Settings.Default.AutoPath != Settings.Default.Preset2AutoPath ||
-                maskedTextBoxPort.Text != Settings.Default.Preset2Port)
-            {
-                pictureBoxPreset2.Image = Resources.preset2_inactive;
-            }
-            else
-            {
-                pictureBoxPreset2.Image = Resources.preset2_active;
-            }
+        private bool IsPresetActive(TransferPreset preset) =>
+            textBoxAddress.Text == preset.Address &&
+            (preset.AutoPath || textBoxPath.Text == preset.Path) &&
+            Settings.Default.AutoPath == preset.AutoPath &&
+            maskedTextBoxPort.Text == preset.Port;
+
+        private void ApplyPreset(TransferPreset preset)
+        {
+            if (textBoxAddress.Text != preset.Address)
+                textBoxAddress.Text = preset.Address;
+            if (!preset.AutoPath && textBoxPath.Text != preset.Path)
+                textBoxPath.Text = preset.Path;
+            if (Settings.Default.AutoPath != preset.AutoPath)
+                SetSettingAutoPath(preset.AutoPath);
+            if (maskedTextBoxPort.Text != preset.Port)
+                maskedTextBoxPort.Text = preset.Port;
+
+            LockSettings();
+            CheckPresetActive();
         }
 
         private void SetSettingAutoPath(bool autoPath)
         {
-            //OutputBox.AddLine("Auto Path Set:" + autoPath, Color.Black, true);
             Settings.Default.AutoPath = autoPath;
             autoPathCheckBox.Checked = autoPath;
         }

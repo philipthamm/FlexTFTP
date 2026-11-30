@@ -1,96 +1,55 @@
-﻿using Microsoft.WindowsAPICodePack.Taskbar;
-using System;
-using System.Diagnostics;
-using System.IO;
-using System.Windows.Forms;
+using Microsoft.WindowsAPICodePack.Taskbar;
+using Timer = System.Windows.Forms.Timer;
 
-namespace FlexTFTP
+namespace FlexTFTP;
+
+internal sealed class FileWatcher : IDisposable
 {
-    class FileWatcher
+    private readonly FlexTftpForm _form;
+    private readonly Timer _timer = new() { Interval = 1000 };
+    private string? _filePath;
+    private DateTime _lastSeenWrite;
+
+    internal FileWatcher(FlexTftpForm form)
     {
-        private readonly FlexTftpForm _form;
-        string _filePath;
-        DateTime _lastCheckedFileChangeTime = DateTime.MinValue;
-        readonly System.Timers.Timer _timer;
+        _form = form;
+        _timer.Tick += CheckForChange;
+    }
 
-        public FileWatcher(FlexTftpForm form)
-        {
-            _timer = new System.Timers.Timer {Interval = 1000};
-            _timer.Elapsed += Timer_Tick;
-            _timer.Start();
-            _form = form;
-        }
+    internal void SetFile(string filePath)
+    {
+        if (_filePath == filePath)
+            return;
 
-        private void Timer_Tick(object sender, EventArgs e)
+        _filePath = filePath;
+        _lastSeenWrite = File.GetLastWriteTime(filePath);
+        _timer.Start();
+    }
+
+    public void Dispose() => _timer.Dispose();
+
+    private void CheckForChange(object? sender, EventArgs e)
+    {
+        try
         {
-            if(_filePath == null)
-            {
+            var file = new FileInfo(_filePath!);
+            var modified = file.LastWriteTime;
+            if (modified == _lastSeenWrite || DateTime.Now - modified <= TimeSpan.FromMilliseconds(250) || file.Length == 0)
                 return;
+
+            _lastSeenWrite = modified;
+            _form.OutputBox.AddLine("File was updated. New size: " + Utils.GetReadableSize(file.Length), Color.Black, true);
+
+            if (Form.ActiveForm != _form)
+            {
+                var taskbar = TaskbarManager.Instance;
+                taskbar.SetProgressValue(100, 100);
+                taskbar.SetProgressState(TaskbarProgressBarState.Paused);
             }
-            _form.Invoke(new MethodInvoker(ChangeInvoker));
-            _timer.Start();
         }
-
-        public void SetFile(string filePath)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            if(string.IsNullOrEmpty(filePath))
-            {
-                ClearFile();
-                return;
-            }
-
-            if(filePath == _filePath)
-            {
-                return;
-            }
-
-            _timer.Stop();
-
-            _filePath = filePath;
-            if (File.Exists(_filePath))
-            {
-                _lastCheckedFileChangeTime = File.GetLastWriteTime(_filePath);
-            }
-
-            _timer.Start();
-        }
-
-        public void ClearFile()
-        {
-            _timer.Stop();
-            _filePath = "";
-        }
-
-        private void ChangeInvoker()
-        {
-            try
-            {
-                DateTime lastFileChangeTime = File.GetLastWriteTime(_filePath);
-                DateTime now = DateTime.Now;
-                FileInfo fileInfo = new FileInfo(_filePath);
-                double fileSizeBytes = fileInfo.Length;
-                long deltaLastWrite = now.Ticks - lastFileChangeTime.Ticks;
-
-                if (Math.Abs(fileSizeBytes) > 0 &&
-                    lastFileChangeTime.Ticks != _lastCheckedFileChangeTime.Ticks &&
-                    deltaLastWrite > TimeSpan.TicksPerMillisecond * 250 /* 250ms */)
-                {
-                    _lastCheckedFileChangeTime = lastFileChangeTime;
-                    _form.OutputBox.AddLine("File was updated. New size: " + Utils.GetReadableSize(fileSizeBytes), System.Drawing.Color.Black, true);
-
-                    // Show update in taskbar (yellow) if not in focus
-                    if (Form.ActiveForm != _form)
-                    {
-                        var prog = TaskbarManager.Instance;
-                        prog.SetProgressValue(100, 100);
-                        prog.SetProgressState(TaskbarProgressBarState.Paused);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                // ignore
-            }
+            // The file may be replaced while a firmware build is in progress.
         }
     }
 }

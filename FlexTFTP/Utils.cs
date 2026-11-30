@@ -1,161 +1,73 @@
-﻿using System;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Linq;
 using System.Runtime.InteropServices;
-using System.Web;
-using System.Windows.Forms;
 
-namespace FlexTFTP
+namespace FlexTFTP;
+
+internal static class Utils
 {
-    class Utils
+    private const int WmVscroll = 0x115;
+    private const int SbBottom = 7;
+
+    internal static bool ConsoleColors { get; set; }
+    internal static string CurrentVersionString => "v" + Application.ProductVersion.Split('+')[0];
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern int SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+    internal static void ScrollToBottom(RichTextBox textBox) =>
+        SendMessage(textBox.Handle, WmVscroll, (IntPtr)SbBottom, IntPtr.Zero);
+
+    internal static string GetReadableSize(double bytes)
     {
-        public static bool ConsoleColors = false;
-
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
-        private static extern int SendMessage(IntPtr hWnd, int wMsg, IntPtr wParam, IntPtr lParam);
-
-        private const int WmVscroll = 0x115;
-        private const int SbBottom = 7;
-
-        /// <summary>
-        /// Scrolls the vertical scroll bar of a multi-line text box to the bottom.
-        /// </summary>
-        /// <param name="tb">The text box to scroll</param>
-        public static void ScrollToBottom(RichTextBox tb)
+        string[] units = [" Byte", " KB", " MB", " GB", " TB"];
+        int unit = 0;
+        while (bytes >= 1024 && unit < units.Length - 1)
         {
-            SendMessage(tb.Handle, WmVscroll, (IntPtr)SbBottom, IntPtr.Zero);
+            bytes /= 1024;
+            unit++;
         }
 
-        [DllImport("user32.dll", EntryPoint = "GetKeyboardState", SetLastError = true)]
-        private static extern bool NativeGetKeyboardState([Out] byte[] keyStates);
+        return Math.Round(bytes, 2) + units[unit];
+    }
 
-        private static bool GetKeyboardState(byte[] keyStates)
+    internal static string GetReadableTime(long seconds)
+    {
+        if (seconds < 0)
+            return $"00:00:{seconds:D2}";
+
+        return $"{seconds / 3600:D2}:{seconds / 60 % 60:D2}:{seconds % 60:D2}";
+    }
+
+    internal static string? GetStringBeforeSecondSlash(string input)
+    {
+        int firstSlash = input.IndexOf('/');
+        if (firstSlash <= 0)
+            return null;
+
+        int secondSlash = input.IndexOf('/', firstSlash + 1);
+        return secondSlash < 0 ? input : input[..secondSlash];
+    }
+
+    internal static void Write(string text)
+    {
+        if (ConsoleColors)
         {
-            if (keyStates == null)
-                throw new ArgumentNullException(nameof(keyStates));
-            if (keyStates.Length != 256)
-                throw new ArgumentException("The buffer must be 256 bytes long.", nameof(keyStates));
-            return NativeGetKeyboardState(keyStates);
-        }
-
-        private static byte[] GetKeyboardState()
-        {
-            byte[] keyStates = new byte[256];
-            if (!GetKeyboardState(keyStates))
-                throw new Win32Exception(Marshal.GetLastWin32Error());
-            return keyStates;
-        }
-
-        public static bool AnyKeyPressed()
-        {
-            byte[] keyState = GetKeyboardState();
-            // skip the mouse buttons
-            return keyState.Skip(8).Any(state => (state & 0x80) != 0);
-        }
-
-        public static double DateTimeToUnixTimestamp(DateTime dateTime)
-        {
-            return (TimeZoneInfo.ConvertTimeToUtc(dateTime) -
-                   new DateTime(1970, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
-        }
-
-        public static string CurrentVersionString => "v" + Application.ProductVersion.Split('+')[0];
-
-        public static string GetReadableSize(double bytes)
-        {
-            string[] sizes = { " Byte", " KB", " MB", " GB", " TB" };
-            int order = 0;
-            while (bytes >= 1024 && ++order < sizes.Length)
+            Console.ForegroundColor = text switch
             {
-                bytes = bytes / 1024;
-            }
-            return Math.Round(bytes, 2) + sizes[order];
-        }
-
-        public static string GetReadableTime(long seconds)
-        {
-            int min = 0;
-            int hours = 0;
-            while (seconds >= 60)
-            {
-                seconds -= 60;
-                min++;
-                if (min >= 60)
-                {
-                    min -= 60;
-                    hours++;
-                }
-            }
-            return hours.ToString("D2") + ":" + min.ToString("D2") + ":" + seconds.ToString("D2");
-        }
-
-        public static string GetStringBeforeSecondSlash(string input)
-        {
-            if (input == null) return null;
-
-            int firstSlashIndex = input.IndexOf('/');
-            if (firstSlashIndex <= 0) return null;
-
-            int secondSlashIndex = input.IndexOf('/', firstSlashIndex + 1);
-            // If there is no second slash return whole input string
-            if (secondSlashIndex <= 0)
-            {
-                return input;
-            }
-
-            return input.Substring(0, secondSlashIndex);
-        }
-
-        public static void ClearArpTable()
-        {
-            ProcessStartInfo processInfo = new ProcessStartInfo("cmd")
-            {
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                UseShellExecute = false
+                _ when text.StartsWith("(x)") => ConsoleColor.Red,
+                _ when text.StartsWith("(!)") => ConsoleColor.DarkYellow,
+                _ when text.StartsWith("(+)") => ConsoleColor.Green,
+                _ when text.StartsWith("(i)") => ConsoleColor.Blue,
+                _ => Console.ForegroundColor
             };
-            using (Process process = Process.Start(processInfo))
-            {
-                if (process == null) return;
-                process.StandardInput.WriteLine("arp -d *");
-                process.StandardInput.WriteLine("exit");
-            }
         }
 
-        public static void Write(string text)
-        {
-            ConsoleColor color = Console.ForegroundColor;
-            if(ConsoleColors)
-            {
-                if(text.StartsWith("(x)"))
-                {
-                    color = ConsoleColor.Red;
-                }
-                else if(text.StartsWith("(!)"))
-                {
-                    color = ConsoleColor.DarkYellow;
-                }
-                else if (text.StartsWith("(+)"))
-                {
-                    color = ConsoleColor.Green;
-                }
-                else if (text.StartsWith("(i)"))
-                {
-                    color = ConsoleColor.Blue;
-                }
-            }
+        Console.Write(text);
+        Console.ResetColor();
+    }
 
-            Console.ForegroundColor = color;
-            Console.Write(text);
-            Console.ResetColor();
-        }
-
-        public static void WriteLine(string text)
-        {
-            Write(text);
-            Console.WriteLine();
-        }
+    internal static void WriteLine(string text)
+    {
+        Write(text);
+        Console.WriteLine();
     }
 }

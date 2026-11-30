@@ -31,68 +31,25 @@ With automatic checks enabled, FlexTFTP checks GitHub when it starts and every f
 Enter - Start transfer \
 ESC   - Stop transfer
 
-## Command line parameters
+## Command line
 
-FlexTFTP.exe
-    TargetFile
-    [Path | "auto" | "auto-force"]
-    [IP | "last"]
-    [Port | "last"]
-    [Afterwards action "close"]
-    ["colors"]
-    ["test"]
+Run `FlexTFTP.exe <file>` to open a firmware file in the desktop app. Supply a target path to upload from the command line.
 
-### TargetFile
+```text
+FlexTFTP.exe <file> <path|auto|auto-force> [IPv4|last] [port|last] [colors] [wait] [fpga] [test]
+```
 
-    File path to file which should 
-    be flashed
+- Use a path such as `cpu/application`, or use `auto` to read the path from the firmware header. `auto-force` also appends `-force` to that path.
+- Omit the IPv4 address and port, or use `last`, to use the command-line defaults `192.168.1.15` and `69`. To supply a port with the default address, place `last` in the address position.
+- Use `colors` for colored console output and `wait` to wait for the device after an upload.
+- Use `fpga` after the address and port to check FPGA compatibility following an S19 upload and transfer a matching container when one is available.
+- Use `test` to restart the upload at 60% progress and check transfer stability.
 
-### Path
-
-    Target path 
-    (e.g. "cpu/application"). 
-    Set to "auto" if auto-path option 
-    should be used.
-
-### IP
-
-    Target IPv4 address.
-    Set to "last" if last saved IP 
-    should be used.
-
-### Port
-
-    Target port (e.g. 69)
-    Set to "last" if last saved port 
-    should be used.
-
-### Action
-
-    Action which should be performed
-    after transfer.
-    This action is performed even 
-    if transfer failed.
-    "notclose" = Application will not be closed.
-    "close" = Application will be closed 
-    without delay.
-    Default behavior will close application
-    after a few seconds.
-
-### Colors
-
-    Will activate output colorization in CLI mode
-
-### Test
-
-    Transfer is restarted every time at 60%
-    to test transfer stability
-
-#### Example
-
-    FlexTFTP "myFile.s19"
-    FlexTFTP "myFile.s19" auto last last close
-    FlexTFTP "myFile.s19" cpu/preloader
-    FlexTFTP "myFile.s19" auto 10.50.0.10 69 close
+```text
+FlexTFTP.exe "myFile.s19"
+FlexTFTP.exe "myFile.s19" cpu/preloader
+FlexTFTP.exe "myFile.s19" auto 10.50.0.10 69 wait fpga
+```
 
 ## Alias File
 
