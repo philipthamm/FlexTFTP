@@ -34,8 +34,9 @@
             this.deviceTab = new System.Windows.Forms.TabControl();
             this.General = new System.Windows.Forms.TabPage();
             this.labelCurrentVersion = new System.Windows.Forms.Label();
-            this.labelNewestVersion = new System.Windows.Forms.Label();
-            this.checkBoxUpdateBetaRing = new System.Windows.Forms.CheckBox();
+            this.labelUpdateStatus = new System.Windows.Forms.Label();
+            this.labelUpdateChannel = new System.Windows.Forms.Label();
+            this.comboBoxUpdateChannel = new System.Windows.Forms.ComboBox();
             this.labelSessionStatisticsTime = new System.Windows.Forms.Label();
             this.labelSessionStatisticsBytes = new System.Windows.Forms.Label();
             this.labelSessionStatisticsTitle = new System.Windows.Forms.Label();
@@ -134,8 +135,9 @@
             // General
             // 
             this.General.Controls.Add(this.labelCurrentVersion);
-            this.General.Controls.Add(this.labelNewestVersion);
-            this.General.Controls.Add(this.checkBoxUpdateBetaRing);
+            this.General.Controls.Add(this.labelUpdateStatus);
+            this.General.Controls.Add(this.labelUpdateChannel);
+            this.General.Controls.Add(this.comboBoxUpdateChannel);
             this.General.Controls.Add(this.labelSessionStatisticsTime);
             this.General.Controls.Add(this.labelSessionStatisticsBytes);
             this.General.Controls.Add(this.labelSessionStatisticsTitle);
@@ -156,32 +158,38 @@
             // 
             this.labelCurrentVersion.AutoSize = true;
             this.labelCurrentVersion.Font = new System.Drawing.Font("Microsoft Sans Serif", 6.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.labelCurrentVersion.Location = new System.Drawing.Point(6, 100);
+            this.labelCurrentVersion.Location = new System.Drawing.Point(6, 94);
             this.labelCurrentVersion.Name = "labelCurrentVersion";
             this.labelCurrentVersion.Size = new System.Drawing.Size(73, 12);
             this.labelCurrentVersion.TabIndex = 10;
             this.labelCurrentVersion.Text = "Current Version:";
             // 
-            // labelNewestVersion
-            // 
-            this.labelNewestVersion.AutoSize = true;
-            this.labelNewestVersion.Font = new System.Drawing.Font("Microsoft Sans Serif", 6.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.labelNewestVersion.Location = new System.Drawing.Point(6, 84);
-            this.labelNewestVersion.Name = "labelNewestVersion";
-            this.labelNewestVersion.Size = new System.Drawing.Size(75, 12);
-            this.labelNewestVersion.TabIndex = 9;
-            this.labelNewestVersion.Text = "Newest Version:";
-            // 
-            // checkBoxUpdateBetaRing
-            // 
-            this.checkBoxUpdateBetaRing.AutoSize = true;
-            this.checkBoxUpdateBetaRing.Location = new System.Drawing.Point(9, 64);
-            this.checkBoxUpdateBetaRing.Name = "checkBoxUpdateBetaRing";
-            this.checkBoxUpdateBetaRing.Size = new System.Drawing.Size(112, 17);
-            this.checkBoxUpdateBetaRing.TabIndex = 8;
-            this.checkBoxUpdateBetaRing.Text = "Use Beta versions";
-            this.checkBoxUpdateBetaRing.UseVisualStyleBackColor = true;
-            // 
+            // labelUpdateStatus
+            //
+            this.labelUpdateStatus.AutoSize = true;
+            this.labelUpdateStatus.Font = new System.Drawing.Font("Microsoft Sans Serif", 6.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.labelUpdateStatus.Location = new System.Drawing.Point(6, 110);
+            this.labelUpdateStatus.Name = "labelUpdateStatus";
+            this.labelUpdateStatus.Size = new System.Drawing.Size(75, 12);
+            this.labelUpdateStatus.TabIndex = 9;
+            this.labelUpdateStatus.Text = "Check for updates";
+            //
+            // labelUpdateChannel
+            //
+            this.labelUpdateChannel.AutoSize = true;
+            this.labelUpdateChannel.Location = new System.Drawing.Point(6, 70);
+            this.labelUpdateChannel.Name = "labelUpdateChannel";
+            this.labelUpdateChannel.Text = "Update channel:";
+            //
+            // comboBoxUpdateChannel
+            //
+            this.comboBoxUpdateChannel.AccessibleName = "Update channel";
+            this.comboBoxUpdateChannel.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.comboBoxUpdateChannel.Location = new System.Drawing.Point(96, 66);
+            this.comboBoxUpdateChannel.Name = "comboBoxUpdateChannel";
+            this.comboBoxUpdateChannel.Size = new System.Drawing.Size(103, 21);
+            this.comboBoxUpdateChannel.TabIndex = 8;
+            //
             // labelSessionStatisticsTime
             // 
             this.labelSessionStatisticsTime.AutoSize = true;
@@ -219,7 +227,7 @@
             this.checkBoxAutoUpdate.Name = "checkBoxAutoUpdate";
             this.checkBoxAutoUpdate.Size = new System.Drawing.Size(124, 17);
             this.checkBoxAutoUpdate.TabIndex = 4;
-            this.checkBoxAutoUpdate.Text = "Automatically update";
+            this.checkBoxAutoUpdate.Text = "Install updates automatically";
             this.checkBoxAutoUpdate.UseVisualStyleBackColor = true;
             // 
             // updateCheck
@@ -229,7 +237,7 @@
             this.updateCheck.Name = "updateCheck";
             this.updateCheck.Size = new System.Drawing.Size(179, 17);
             this.updateCheck.TabIndex = 3;
-            this.updateCheck.Text = "Check for new version at startup";
+            this.updateCheck.Text = "Check for updates automatically";
             this.updateCheck.UseVisualStyleBackColor = true;
             // 
             // label5
@@ -725,9 +733,10 @@
         private System.Windows.Forms.Label labelSessionStatisticsTime;
         private System.Windows.Forms.Label labelSessionStatisticsBytes;
         private System.Windows.Forms.Label labelSessionStatisticsTitle;
-        private System.Windows.Forms.CheckBox checkBoxUpdateBetaRing;
+        private System.Windows.Forms.Label labelUpdateChannel;
+        private System.Windows.Forms.ComboBox comboBoxUpdateChannel;
         private System.Windows.Forms.Label labelCurrentVersion;
-        private System.Windows.Forms.Label labelNewestVersion;
+        private System.Windows.Forms.Label labelUpdateStatus;
         private System.Windows.Forms.CheckBox checkBoxAutoForce;
         private System.Windows.Forms.CheckBox checkBoxRestoreAutoPath;
         private System.Windows.Forms.TabPage Misc;

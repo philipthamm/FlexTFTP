@@ -2,7 +2,6 @@
 using Microsoft.WindowsAPICodePack.Taskbar;
 using System;
 using System.Collections.Generic;
-using System.Configuration;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -17,10 +16,7 @@ namespace FlexTFTP
         private string _targetPath = "";
         public Transfer Transfer;
         private string? _processedPath;
-        private Updater _updater;
-        private string _hotInfoLink = "";
         private readonly string _historyFolderPath;
-        private readonly string _settingsDataRootPath;
         private readonly string _pathAutoCompleteHistoryFilePath;
         private readonly string _ipAutoCompleteHistoryFilePath;
         private readonly string _lockedSettingsHistoryFilePath;
@@ -45,16 +41,13 @@ namespace FlexTFTP
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern short GetKeyState(Keys key);
 
-        public Updater Updater => _updater;
-
         public FlexTftpForm()
         {
             InitializeComponent();
 
             DoubleBuffered = true;
 
-            _historyFolderPath = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.PerUserRoamingAndLocal).FilePath;
-            _settingsDataRootPath = Directory.GetParent(Directory.GetParent(Path.GetDirectoryName(_historyFolderPath)).FullName).FullName;
+            _historyFolderPath = UserData.ConfigPath;
             _pathAutoCompleteHistoryFilePath = _historyFolderPath + ".path_auto_complete.conf";
             _ipAutoCompleteHistoryFilePath = _historyFolderPath + ".address_auto_complete.conf";
             _lockedSettingsHistoryFilePath = _historyFolderPath + ".locked_settings.conf";
@@ -82,37 +75,7 @@ namespace FlexTFTP
             pictureBoxPreset2.Visible = Settings.Default.PresetEnabled;
             CheckPresetActive();
 
-            // Updater
-            //--------
-            TriggerUpdateCheck();
-        }
-
-        private static void SetUpdateInfo(Updater updater, Form form)
-        {
-            FlexTftpForm flexTftpForm = (FlexTftpForm)form;
-            flexTftpForm._hotInfoLink = updater.UpdateLink;
-            flexTftpForm.hotInfo.Text = "Update available! New Version: " + updater.NewestVersionName;
-            flexTftpForm.hotInfo.Visible = true;
-
-            if(Settings.Default.AutoUpdate)
-            {
-                DialogResult dialogResult = MessageBox.Show("Do you want to update to " + updater.NewestVersionName + 
-                    " (" + ((updater.Beta)? "Beta" : "Stable") + ")\r\nfrom " + updater.NewestDate,
-                    "Update Available", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                if (dialogResult == DialogResult.Yes)
-                {
-                    updater.ProcessDownload();
-                }
-            }
-        }
-
-        public void TriggerUpdateCheck()
-        {
-            hotInfo.Text = "";
-            if (Settings.Default.UpdateEnabled)
-            {
-                _updater.CheckForUpdateAsync(SetUpdateInfo, this, Settings.Default.AutoUpdate, Settings.Default.UpdateBetaRing);
-            }
+            RefreshUpdateSettings();
         }
 
         public OutputBox OutputBox { get; set; }

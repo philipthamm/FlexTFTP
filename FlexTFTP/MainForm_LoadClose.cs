@@ -80,10 +80,6 @@ namespace FlexTFTP
                 Location = new Point(Settings.Default.WindowPositionX, Settings.Default.WindowPositionY);
             }
 
-            // Updater
-            //---------------------
-            _updater = new Updater(_settingsDataRootPath);
-
             // Load Settings
             //--------------
             UpdateSettings();
@@ -132,10 +128,14 @@ namespace FlexTFTP
                     SetFilePath(lastOpenedFile);
                 }
             }
+
+            StartUpdateChecks();
         }
 
         private void FlexTftpForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            StopUpdateChecks();
+
             // Stop file watcher
             //------------------
             _fileWatcher.ClearFile();
@@ -187,25 +187,7 @@ namespace FlexTFTP
             //--------------
             Settings.Default.Save();
 
-            //----------------
-            // Backup settings
-            //----------------
-
-            // Copy all settings files in parent settings directory
-            //-----------------------------------------------------
-            string currentVersionFolder = Path.GetDirectoryName(_historyFolderPath);
-            if (currentVersionFolder != null)
-            {
-                string parentFolder = Directory.GetParent(Directory.GetParent(currentVersionFolder).FullName)
-                    .FullName;
-                string[] files = Directory.GetFiles(currentVersionFolder);
-
-                foreach (string filePath in files)
-                {
-                    string fileName = Path.GetFileName(filePath);
-                    File.Copy(filePath, Path.Combine(parentFolder, fileName), true);
-                }
-            }
+            UserData.Backup(_historyFolderPath);
         }
     }
 }

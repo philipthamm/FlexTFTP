@@ -189,3 +189,6 @@ _Pvt_Extensions/
 ModelManifest.xml
 /.vs
 /FlexTFTP/.vs
+
+# Windows installer output
+/artifacts/

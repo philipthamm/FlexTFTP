@@ -2,7 +2,6 @@
 using System;
 using System.Drawing;
 using System.Globalization;
-using System.IO;
 using System.Windows.Forms;
 
 namespace FlexTFTP
@@ -26,7 +25,8 @@ namespace FlexTFTP
             Settings.Default.MultiFileMinSize = Convert.ToInt32(maskedTextBoxMultiTargetFileMinSize.Text) * 1024 * 1024;
             Settings.Default.UpdateEnabled = updateCheck.Checked;
             Settings.Default.AutoUpdate = checkBoxAutoUpdate.Checked;
-            Settings.Default.UpdateBetaRing = checkBoxUpdateBetaRing.Checked;
+            if (comboBoxUpdateChannel.Enabled && comboBoxUpdateChannel.SelectedItem is UpdateChannel channel)
+                Settings.Default.UpdateChannel = channel.ToString();
 
             Settings.Default.RestoreWindowPosition = checkBoxRestoreWindowPos.Checked;
             Settings.Default.RestoreLastOpenedFile = checkBoxRestoreLastFile.Checked;
@@ -70,22 +70,15 @@ namespace FlexTFTP
         {
             _flexTftPform = (FlexTftpForm)Owner;
 
-            string currentDateString = "?";
-
-            if (!string.IsNullOrEmpty(System.AppContext.BaseDirectory))
-            {
-                DateTime currentDateTime = File.GetLastWriteTime(System.AppContext.BaseDirectory);
-                currentDateString = currentDateTime.ToString("dd.MM.yyyy HH:mm");
-            }
-
             maskedTextBoxMultiTargetFileMinSize.Text = Math.Round((Settings.Default.MultiFileMinSize / 1024D / 1024D), 0).ToString(CultureInfo.InvariantCulture);
             updateCheck.Checked = Settings.Default.UpdateEnabled;
             checkBoxAutoUpdate.Checked = Settings.Default.AutoUpdate;
-            checkBoxUpdateBetaRing.Checked = Settings.Default.UpdateBetaRing;
-            labelNewestVersion.Text = "Newest version: v" + _flexTftPform.Updater.NewestVersion.ToString(CultureInfo.InvariantCulture).Replace(',','.') +
-                " [" + _flexTftPform.Updater.NewestDate + "]";
-            labelCurrentVersion.Text = "Current version: " + Utils.CurrentVersionString +
-                " [" + currentDateString + "]";
+            var updater = _flexTftPform.Updater;
+            comboBoxUpdateChannel.Items.AddRange([UpdateChannel.Stable, UpdateChannel.Beta]);
+            comboBoxUpdateChannel.SelectedItem = updater.Channel;
+            updateCheck.Enabled = checkBoxAutoUpdate.Enabled = comboBoxUpdateChannel.Enabled = updater.IsInstalled;
+            labelUpdateStatus.Text = _flexTftPform.UpdateStatus;
+            labelCurrentVersion.Text = "Current version: " + Utils.CurrentVersionString;
 
             checkBoxRestoreWindowPos.Checked = Settings.Default.RestoreWindowPosition;
             checkBoxRestoreLastFile.Checked = Settings.Default.RestoreLastOpenedFile;

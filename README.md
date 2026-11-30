@@ -1,7 +1,7 @@
 # FlexTFTP
 
-![GitHub Release](https://img.shields.io/github/v/release/PhilipU/FlexTFTP)
-![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/PhilipU/FlexTFTP/build_and_test.yml)
+![GitHub Release](https://img.shields.io/github/v/release/philipthamm/FlexTFTP)
+![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/philipthamm/FlexTFTP/build_and_test.yml)
 [![Renovate enabled](https://img.shields.io/badge/renovate-enabled-brightgreen.svg)](https://renovatebot.com/)
 
 ![C#](https://img.shields.io/badge/c%23-%23239120.svg?style=flat=csharp&logoColor=white)
@@ -14,9 +14,17 @@ TFTP Firmware Update Tool with support of special SRecord (*.s19) flash files.
 
 ![FlexTFTP UI](docs/screenshot-1-v5.png)
 
-## Update
+## Install FlexTFTP
 
-Integrated auto-update via GitHub releases.
+Run the [Stable installer](https://github.com/philipthamm/FlexTFTP/releases/latest/download/FlexTFTP-win-Setup.exe) on Windows 10 or 11 (x64). FlexTFTP installs for your Windows user and appears in the Start menu. The installer includes the .NET runtime.
+
+For early builds, download `FlexTFTP-beta-Setup.exe` from the newest Beta on the [releases page](https://github.com/philipthamm/FlexTFTP/releases). If you’ve been using the portable version, close it before running Setup so FlexTFTP can copy its saved settings and history. For existing command-line scripts, point to `%LOCALAPPDATA%\FlexTFTP.Desktop\current\FlexTFTP.exe`.
+
+## Updates
+
+Choose **Stable** or **Beta** under **Settings → General → Update channel**. A fresh install starts on the channel of its installer. Switching from Beta to Stable can install an earlier version while keeping your settings.
+
+With automatic checks enabled, FlexTFTP checks GitHub when it starts and every five minutes. Automatic installation waits for transfers and FPGA checks to finish before restarting FlexTFTP. To update manually, click **Check for updates** at the bottom of the main window, then click **Restart to update** when the download is ready.
 
 ## Hotkeys
 
