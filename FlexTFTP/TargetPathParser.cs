@@ -1,10 +1,8 @@
-﻿using System.Collections.Generic;
-
 namespace FlexTFTP
 {
     public static class TargetPathParser
     {
-        private static readonly Dictionary<string, string> Dict = new Dictionary<string, string>()
+        private static readonly Dictionary<string, string> PathsBySuffix = new Dictionary<string, string>()
         {
             /* FlexDevice-M Binder */
             { "3-0028_application.s19", "cpu/application"       },
@@ -189,9 +187,12 @@ namespace FlexTFTP
             { "esp/web", "esp/web"                                  },
         };
 
-        public static string GetPathByName(string name)
+        public static string? GetPathByName(string? name)
         {
-            foreach (KeyValuePair<string, string> entry in Dict)
+            if (name == null)
+                return null;
+
+            foreach (var entry in PathsBySuffix)
             {
                 if (name.EndsWith(entry.Key))
                 {
@@ -201,36 +202,18 @@ namespace FlexTFTP
             return null;
         }
 
-        public static string GetTargetPath(string file)
+        public static string? GetTargetPath(string file)
         {
             try
             {
-                SRecord srecord = new SRecord(file);
-                string targetName = srecord.GetHeaderEntry();
-
-                string targetPath = GetPathByName(targetName);
-                if (targetPath != null)
-                {
-                    return targetPath; 
-                }
+                return GetPathByName(SRecord.ReadFirstHeader(file));
             }
-            catch
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or FormatException)
             {
                 return null;
             }
-            return null;
         }
 
-        public static List<string> GetAllPaths()
-        {
-            List<string> allPaths = new List<string>();
-
-            foreach (KeyValuePair<string, string> entry in Dict)
-            {
-                allPaths.Add(entry.Value);
-            }
-
-            return allPaths;
-        }
+        public static List<string> GetAllPaths() => PathsBySuffix.Values.ToList();
     }
 }

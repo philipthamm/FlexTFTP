@@ -1,15 +1,12 @@
-﻿using FlexTFTP.Properties;
-using System;
-using System.Drawing;
+using FlexTFTP.Properties;
 using System.Globalization;
-using System.Windows.Forms;
 
 namespace FlexTFTP
 {
     public partial class SettingsForm : Form
     {
 
-        FlexTftpForm _flexTftPform;
+        private FlexTftpForm _mainForm = null!;
         public SettingsForm()
         {
             InitializeComponent();
@@ -51,15 +48,10 @@ namespace FlexTFTP
             //--------
             Settings.Default.PresetEnabled = checkBoxEnablePresets.Checked;
 
-            Settings.Default.Preset1AutoPath = checkBoxPreset1AutoPath.Checked;
-            Settings.Default.Preset1Port = maskedTextBoxPreset1Port.Text;
-            Settings.Default.Preset1Path = textBoxPreset1Path.Text;
-            Settings.Default.Preset1Address = textBoxPreset1Address.Text;
-
-            Settings.Default.Preset2AutoPath = checkBoxPreset2AutoPath.Checked;
-            Settings.Default.Preset2Port = maskedTextBoxPreset2Port.Text;
-            Settings.Default.Preset2Path = textBoxPreset2Path.Text;
-            Settings.Default.Preset2Address = textBoxPreset2Address.Text;
+            TransferPreset.First = new(textBoxPreset1Address.Text, textBoxPreset1Path.Text,
+                maskedTextBoxPreset1Port.Text, checkBoxPreset1AutoPath.Checked);
+            TransferPreset.Second = new(textBoxPreset2Address.Text, textBoxPreset2Path.Text,
+                maskedTextBoxPreset2Port.Text, checkBoxPreset2AutoPath.Checked);
 
             Settings.Default.Save();
 
@@ -68,16 +60,16 @@ namespace FlexTFTP
 
         private void SettingsForm_Load(object sender, EventArgs e)
         {
-            _flexTftPform = (FlexTftpForm)Owner;
+            _mainForm = (FlexTftpForm)Owner!;
 
             maskedTextBoxMultiTargetFileMinSize.Text = Math.Round((Settings.Default.MultiFileMinSize / 1024D / 1024D), 0).ToString(CultureInfo.InvariantCulture);
             updateCheck.Checked = Settings.Default.UpdateEnabled;
             checkBoxAutoUpdate.Checked = Settings.Default.AutoUpdate;
-            var updater = _flexTftPform.Updater;
+            var updater = _mainForm.Updater;
             comboBoxUpdateChannel.Items.AddRange([UpdateChannel.Stable, UpdateChannel.Beta]);
             comboBoxUpdateChannel.SelectedItem = updater.Channel;
             updateCheck.Enabled = checkBoxAutoUpdate.Enabled = comboBoxUpdateChannel.Enabled = updater.IsInstalled;
-            labelUpdateStatus.Text = _flexTftPform.UpdateStatus;
+            labelUpdateStatus.Text = _mainForm.UpdateStatus;
             labelCurrentVersion.Text = "Current version: " + Utils.CurrentVersionString;
 
             checkBoxRestoreWindowPos.Checked = Settings.Default.RestoreWindowPosition;
@@ -103,15 +95,17 @@ namespace FlexTFTP
             //--------
             checkBoxEnablePresets.Checked = Settings.Default.PresetEnabled;
 
-            checkBoxPreset1AutoPath.Checked = Settings.Default.Preset1AutoPath;
-            maskedTextBoxPreset1Port.Text = Settings.Default.Preset1Port;
-            textBoxPreset1Path.Text = Settings.Default.Preset1Path;
-            textBoxPreset1Address.Text = Settings.Default.Preset1Address;
+            var first = TransferPreset.First;
+            checkBoxPreset1AutoPath.Checked = first.AutoPath;
+            maskedTextBoxPreset1Port.Text = first.Port;
+            textBoxPreset1Path.Text = first.Path;
+            textBoxPreset1Address.Text = first.Address;
 
-            checkBoxPreset2AutoPath.Checked = Settings.Default.Preset2AutoPath;
-            maskedTextBoxPreset2Port.Text = Settings.Default.Preset2Port;
-            textBoxPreset2Path.Text = Settings.Default.Preset2Path;
-            textBoxPreset2Address.Text = Settings.Default.Preset2Address;
+            var second = TransferPreset.Second;
+            checkBoxPreset2AutoPath.Checked = second.AutoPath;
+            maskedTextBoxPreset2Port.Text = second.Port;
+            textBoxPreset2Path.Text = second.Path;
+            textBoxPreset2Address.Text = second.Address;
 
             groupBoxPreset1.Enabled = checkBoxEnablePresets.Checked;
             groupBoxPreset2.Enabled = checkBoxEnablePresets.Checked;
@@ -120,22 +114,22 @@ namespace FlexTFTP
             //-------------------
 
             // Transfered bytes
-            string readableSize = Utils.GetReadableSize(_flexTftPform.Transfer.TransferTotalKiloByte * 1024);
+            string readableSize = Utils.GetReadableSize(_mainForm.Transfer.TransferTotalKiloByte * 1024);
             labelSessionStatisticsBytes.Text = readableSize + " transfered";
 
             // Seconds taken to transfer
-            string readableTime = Utils.GetReadableTime(_flexTftPform.Transfer.TransferTotalTimeSec);            
+            string readableTime = Utils.GetReadableTime(_mainForm.Transfer.TransferTotalTimeSec);
             labelSessionStatisticsTime.Text = readableTime + " h taken";
 
             // Show this window centered inside parent form
             Location = new Point(
-                Owner.Left + (Owner.Width / 2) - (Width / 2),
-                Owner.Top + (Owner.Height / 2) - (Height / 2));
+                _mainForm.Left + (_mainForm.Width / 2) - (Width / 2),
+                _mainForm.Top + (_mainForm.Height / 2) - (Height / 2));
         }
 
         private void SettingsForm_FormClosed(object sender, FormClosedEventArgs e)
         {
-            _flexTftPform.UpdateSettings();
+            _mainForm.UpdateSettings();
         }
 
         private void maskedTextBoxOnlineCheckInterval_MaskInputRejected(object sender, MaskInputRejectedEventArgs e)

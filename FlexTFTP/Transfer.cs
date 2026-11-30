@@ -1,501 +1,269 @@
-﻿using FlexTFTP.Properties;
-using System;
-using System.Drawing;
-using System.IO;
-using System.Net;
-using System.Security.Policy;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows.Forms;
+using System.Diagnostics;
+using System.Net.Sockets;
+using FlexTFTP.Properties;
+using Microsoft.WindowsAPICodePack.Taskbar;
 using Tftp.Net;
 
-namespace FlexTFTP
+namespace FlexTFTP;
+
+internal sealed class Transfer(FlexTftpForm? form = null) : IDisposable
 {
-    public class Transfer
+    // GUI callbacks are posted to the form. The CLI polls the same completion on its main thread.
+    private Upload? _upload;
+
+    internal long LastFileSize { get; private set; }
+    internal int Percentage => _upload is { } upload ? Volatile.Read(ref upload.Percentage) : 0;
+    internal string LastError { get; private set; } = "";
+    internal bool ActiveError { get; private set; }
+    internal long TransferTotalTimeSec { get; set; }
+    internal long TransferTotalKiloByte { get; set; }
+
+    internal bool InProgress() => _upload != null;
+
+    internal bool ToggleState(TransferRequest request) =>
+        InProgress() ? StopTransfer() : StartTransfer(request);
+
+    internal bool StartTransfer(TransferRequest request)
     {
-        private readonly FlexTftpForm _form;
-        private TftpClient _tftpClient;
-        private ITftpTransfer _transfer;
-        private bool _transferInProgress;
-        private delegate void DelegateProgress(TftpTransferProgress progress);
-        private delegate void DelegateError(TftpTransferError error);
-        private delegate void DelegateText(string text, Color color);
-        private readonly DelegateProgress _delegateProgress;
-        private readonly DelegateError _delegateError;
-        private readonly DelegateText _delegateText;
-        private DateTime _startTime;
-        private bool _closeAfterwards;
-        private int _closeTimerCount;
-        private long _transferTotalTimeSec;
-        private long _transferTotalkiloByte;
-        private long _lastFileSize = 0;
-        private string _path = "";
-        private string _file = "";
-        private string _address = "";
-        private int _port;
-        private FileStream _fileStream;
-        private string _tempFilePath1;
-        private string _tempFilePath2;
-        private int _currentTempFile = 1;
-        private bool _activeError = false;
-        private System.Threading.Timer _closeTimer = null;
-        private int _percentage;
-        private string _lastError = "";
+        if (InProgress())
+            return false;
 
-        public long LastFileSize
+        form?.CancelFpgaCheck();
+        if (!File.Exists(request.File))
+            return FailToStart("Error: File does not exist!");
+
+        TftpClient client;
+        try
         {
-            get
+            client = new TftpClient(request.Host, request.Port);
+        }
+        catch (Exception error) when (error is ArgumentException or SocketException)
+        {
+            return FailToStart("Error: Invalid host address!");
+        }
+
+        FileStream? stream = null;
+        try
+        {
+            stream = OpenSnapshot(request.File);
+            LastFileSize = stream.Length;
+            var connection = client.Upload(request.Path);
+            var upload = new Upload(request, connection, stream, LastFileSize);
+            _upload = upload;
+            connection.RetryCount = Settings.Default.TransferRetryCount;
+            connection.RetryTimeout = TimeSpan.FromSeconds(Settings.Default.TransferTimeoutSec);
+            connection.OnProgress += (_, progress) => ReportProgress(upload, progress);
+            connection.OnFinished += _ => ReportCompletion(upload, null);
+            connection.OnError += (_, error) => ReportCompletion(upload, error);
+            connection.Start(stream);
+
+            if (form != null)
             {
-                return _lastFileSize;
+                form.SetProgress(1);
+                var taskbar = TaskbarManager.Instance;
+                taskbar.SetProgressState(TaskbarProgressBarState.Normal);
+                taskbar.SetProgressValue(1, 100);
+                form.ShowConnectScreen(true);
             }
         }
-
-        public int Percentage
+        catch (Exception)
         {
-            get
-            {
-                return _percentage;
-            }
+            if (_upload == null)
+                stream?.Dispose();
+            return FailToStart("Error: Can not open file!");
         }
 
-        public string LastError
-        {
-            get
-            {
-                return _lastError;
-            }
-        }
+        form?.OutputBox.AddLine($"Transfer started ({request.Host})", Color.Black, true);
+        form?.SetTransferStateButtonText("Cancel");
+        ActiveError = false;
+        return true;
+    }
 
-        public bool ActiveError
-        {
-            get
-            {
-                return _activeError;
-            }
-        }
-
-        public long TransferTotalTimeSec
-        {
-            get => _transferTotalTimeSec;
-            set => _transferTotalTimeSec = value;
-        }
-
-        public long TransferTotalKiloByte
-        {
-            get => _transferTotalkiloByte;
-            set => _transferTotalkiloByte = value;
-        }
-
-        public Transfer(FlexTftpForm form)
-        {
-            _form = form;
-            _delegateProgress = UpdateProgress;
-            _delegateError = SetTransferFailed;
-            _delegateText = UpdateText;
-            _tempFilePath1 = Path.GetTempFileName();
-            _tempFilePath2 = Path.GetTempFileName();
-        }
-
-        public Transfer()
-        {
-            _form = null;
-            _delegateProgress = UpdateProgress;
-            _delegateError = SetTransferFailed;
-            _delegateText = UpdateText;
-            _tempFilePath1 = Path.GetTempFileName();
-            _tempFilePath2 = Path.GetTempFileName();
-        }
-
-        private void Restart()
-        {
-            ToggleState(_file, _path, _address, _port);
-        }
-
-        public void Cleanup()
-        {
-            if (File.Exists(_tempFilePath1))
-            {
-                File.Delete(_tempFilePath1);
-            }
-
-            if (File.Exists(_tempFilePath2))
-            {
-                File.Delete(_tempFilePath2);
-            }
-        }
-
-        private void AddDebugLog(string text, Color color)
+    private FileStream OpenSnapshot(string file)
+    {
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        var snapshot = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite,
+            FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.DeleteOnClose);
+        try
         {
 #if DEBUG
-            if (_form != null) _form.OutputBox.AddLine(text, color, true);
+            form?.OutputBox.AddLine("[DEBUG] Created temp file: " + path, Color.Gray, true);
 #endif
+            using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            source.CopyTo(snapshot);
+            snapshot.Position = 0;
+            return snapshot;
         }
-
-        public bool ToggleState(string file, string path, string address, int port)
+        catch
         {
-            if (_transferInProgress)
-            {
-                return StopTransfer();
-            }
-
-            // Cancel any running FPGA check before starting transfer
-            if (FpgaCompatibilityChecker.IsInProgress())
-            {
-                FpgaCompatibilityChecker.CancelCheck();
-                // Give it a moment to clean up
-                System.Threading.Thread.Sleep(100);
-            }
-
-            _transferInProgress = true;
-
-            if (!File.Exists(file))
-            {
-                if(_form != null) _form.OutputBox.AddLine("Error: File does not exist!", Color.Red, true);
-                _activeError = true;
-                StopTransfer();
-                return false;
-            }
-
-            try
-            {
-                _tftpClient = new TftpClient(address, port);
-            }
-            catch
-            {
-                if (_form != null) _form.OutputBox.AddLine("Error: Invalid host address!", Color.Red, true);
-                _activeError = true;
-                StopTransfer();
-                return false;
-            }
-
-            _path = path;
-            _file = file;
-            _address = address;
-            _port = port;
-            _transfer = _tftpClient.Upload(path);
-            _transfer.RetryCount = Settings.Default.TransferRetryCount;
-            _transfer.RetryTimeout = TimeSpan.FromSeconds(Settings.Default.TransferTimeoutSec);
-            _transfer.UserContext = _form;
-            _transfer.OnProgress += transfer_OnProgress;
-            _transfer.OnFinished += transfer_OnFinshed;
-            _transfer.OnError += transfer_OnError;
-
-            try
-            {
-                string tempFilePath;
-                if(_currentTempFile == 1)
-                {
-                    tempFilePath = _tempFilePath2;
-                    _currentTempFile = 2;
-                }
-                else
-                {
-                    tempFilePath = _tempFilePath1;
-                    _currentTempFile = 1;
-                }
-
-                // Delete existing temporary file
-                //-------------------------------
-                if(File.Exists(tempFilePath))
-                {
-                    GC.Collect();
-                    GC.WaitForPendingFinalizers();
-                    File.Delete(tempFilePath);
-                }
-
-                // Copy given file to temp to avoid locking original file
-                //-------------------------------------------------------
-#if DEBUG
-                if(_form != null) _form.OutputBox.AddLine("[DEBUG] Created temp file: " + tempFilePath, Color.Gray, true);
-#endif
-                File.Copy(file, tempFilePath);
-
-                // Create file stream from temp file
-                //----------------------------------
-                _fileStream = new FileStream(tempFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                _lastFileSize = _fileStream.Length;
-                _startTime = DateTime.UtcNow;
-                _transfer.Start(_fileStream);
-                if (_form != null)
-                {
-                    _form.SetProgress(1);
-                    // Task bar progress
-                    var prog = Microsoft.WindowsAPICodePack.Taskbar.TaskbarManager.Instance;
-                    prog.SetProgressState(Microsoft.WindowsAPICodePack.Taskbar.TaskbarProgressBarState.Normal);
-                    prog.SetProgressValue(1, 100);
-                }
-
-                // Show connect info
-                //------------------
-                if (_form != null) _form.ShowConnectScreen(true);
-            }
-            catch
-            {
-                if (_form != null) _form.OutputBox.AddLine("Error: Can not open file!", Color.Red, true);
-                _activeError = true;
-                StopTransfer();
-                return false;
-            }
-
-            if (_form != null) _form.OutputBox.AddLine("Transfer started (" + address + ")", Color.Black, true);
-            if (_form != null) _form.SetTransferStateButtonText("Cancel");
-            _activeError = false;
-
-            return true;
+            snapshot.Dispose();
+            throw;
         }
+    }
 
-        public bool StartTransfer(string file, string path, string address, int port)
+    internal bool StopTransfer()
+    {
+        if (_upload is not { } upload)
+            return false;
+
+        _upload = null;
+        CloseUpload(upload, cancel: true);
+        ShowIdle();
+        return true;
+    }
+
+    public void Dispose()
+    {
+        if (_upload is not { } upload)
+            return;
+
+        _upload = null;
+        CloseUpload(upload, cancel: true);
+    }
+
+    private static void CloseUpload(Upload upload, bool cancel)
+    {
+        try
         {
-            if (_transferInProgress)
-            {
-                AddDebugLog("StartTransfer() but _transferInProgress = true", Color.Gray);
-                return false;
-            }
-            return ToggleState(file, path, address, port);
+            if (cancel)
+                upload.Connection.Cancel(TftpErrorPacket.NoSuchUser);
         }
-
-        public bool StopTransfer()
+        catch (Exception error) when (error is SocketException or ObjectDisposedException)
         {
-            if (!_transferInProgress)
-            {
-                AddDebugLog("StopTransfer() but _transferInProgress = false", Color.Gray);
-                return false;
-            }
-
-            _transferInProgress = false;
-            if (_transfer != null)
-            {
-                new Task(() => 
-                {
-                    _transfer.Cancel(TftpErrorPacket.NoSuchUser);
-                }).Start();
-            }
-
-            // Hide connect info
-            //------------------
-            if (_form != null) _form.ShowConnectScreen(false);
-
-            if (_form != null)
-            {
-                _form.SetProgress(0);
-                var prog = Microsoft.WindowsAPICodePack.Taskbar.TaskbarManager.Instance;
-                prog.SetProgressState(Microsoft.WindowsAPICodePack.Taskbar.TaskbarProgressBarState.NoProgress);
-                _form.SetTransferStateButtonText("Download");
-            }
-
-            if(_closeAfterwards)
-            {
-                if (_closeTimerCount == 0)
-                {
-                    CloseTimerRunnable(null);
-                }
-                else
-                {
-                    if (_form != null) _form.OutputBox.AddLine();
-                    if (_form != null) _form.OutputBox.AddLine("Application will be closed in " + _closeTimerCount + "sec", Color.Black);
-
-                    if(_closeTimerCount > 0)
-                    {
-                        _closeTimerCount--;
-                    }
-
-                    if(_closeTimer == null)
-                    {
-                        _closeTimer = new System.Threading.Timer(CloseTimerRunnable, null, 1000, 1000);
-                    }
-                }
-            }
-
-            return true;
+            Trace.TraceWarning("Cancel TFTP upload: {0}", error.Message);
         }
-
-        private void CloseTimerRunnable(object state)
+        finally
         {
-            if (0 == _closeTimerCount)
-            {
-                if(_closeTimer != null)
-                {
-                    _closeTimer.Dispose();
-                }
-
-                if (_form != null)
-                {
-                    _form.Invoke((MethodInvoker)delegate { _form.Close(); });
-                }
-            }
-            else
-            {
-                _closeTimerCount--;
-                object[] parametersArray = new object[] { _closeTimerCount + " ", Color.Red };
-                if (_form != null)
-                {
-                    _form.Invoke(_delegateText, parametersArray);
-                }
-            }
+            using (upload.Stream)
+                upload.Connection.Dispose();
         }
+    }
 
-        public bool InProgress()
-        {
-            return _transferInProgress;
-        }
+    private bool FailToStart(string message)
+    {
+        ActiveError = true;
+        form?.OutputBox.AddLine(message, Color.Red, true);
+        if (!StopTransfer())
+            ShowIdle();
+        return false;
+    }
 
-        private void UpdateText(string text, Color color)
-        {
-            if (_form != null) _form.OutputBox.AddLine(text, color);
-        }
+    private void ShowIdle()
+    {
+        if (form == null)
+            return;
 
-        public void UpdateProgress(TftpTransferProgress progress)
+        form.ShowConnectScreen(false);
+        form.SetProgress(0);
+        TaskbarManager.Instance.SetProgressState(TaskbarProgressBarState.NoProgress);
+        form.SetTransferStateButtonText("Download");
+    }
+
+    private void ReportProgress(Upload upload, TftpTransferProgress progress)
+    {
+        int percentage = upload.Size == 0 ? 100 : Math.Max(1, Convert.ToInt32(progress.TransferredBytes / (double)upload.Size * 100));
+        Volatile.Write(ref upload.Percentage, percentage);
+
+        if (form != null && Interlocked.Exchange(ref upload.ProgressQueued, 1) == 0)
         {
-            if (!_transferInProgress)
+            PostToForm(upload, () =>
             {
-                AddDebugLog("UpdateProgress() but _transferInProgress = false", Color.Gray);
-                return;
-            }
-
-            _percentage = Convert.ToInt32((Convert.ToDouble(progress.TransferredBytes) / (Convert.ToDouble(_lastFileSize)) * 100D));
-            if (_percentage == 0) _percentage = 1;
-
-            if (_form != null)
-            {
-                if (_form.GetProgress() == _percentage)
-                {
-                    return;
-                }
-
-                // Hide connect info
-                //------------------
-                _form.ShowConnectScreen(false);
-
-                _form.SetProgress(_percentage);
-                _form.SetProgress((_percentage > 0 && _percentage < 100) ? _percentage - 1 : _percentage);
-
-                var prog = Microsoft.WindowsAPICodePack.Taskbar.TaskbarManager.Instance;
-                prog.SetProgressValue(_percentage, 100);
-            }
-
+                Volatile.Write(ref upload.ProgressQueued, 0);
+                ShowProgress(Volatile.Read(ref upload.Percentage));
+            });
         }
+    }
 
-        public void SetTransferFailed(TftpTransferError error)
+    private void ShowProgress(int percentage)
+    {
+        if (form == null || form.GetProgress() == percentage)
+            return;
+
+        form.ShowConnectScreen(false);
+        form.SetProgress(percentage);
+        form.SetProgress(percentage is > 0 and < 100 ? percentage - 1 : percentage);
+        TaskbarManager.Instance.SetProgressValue(percentage, 100);
+    }
+
+    private void ReportCompletion(Upload upload, TftpTransferError? error)
+    {
+        if (upload.Completion.TrySetResult(error))
+            PostToForm(upload, ProcessCompletion);
+    }
+
+    private void PostToForm(Upload upload, Action action)
+    {
+        if (form == null || !form.IsHandleCreated)
+            return;
+
+        try
         {
-            if (!_transferInProgress)
+            form.BeginInvoke(() =>
             {
-                AddDebugLog("SetTransferFailed() but _transferInProgress = false", Color.Gray);
-                return;
-            }
+                if (!form.IsDisposed && _upload == upload)
+                    action();
+            });
+        }
+        catch (InvalidOperationException) when (!form.IsHandleCreated || form.IsDisposed)
+        {
+            // The form closed while the protocol callback was being posted.
+        }
+    }
 
-            string errorMessage = ErrorMessageTranslator.TranslateError(error.ToString());
-            _activeError = true;
+    internal void ProcessCompletion()
+    {
+        if (_upload is not { } upload || !upload.Completion.Task.IsCompletedSuccessfully)
+            return;
+
+        var error = upload.Completion.Task.Result;
+        if (error != null)
+        {
+            ActiveError = true;
             StopTransfer();
-            if((_path.StartsWith("cpu") ||_path.StartsWith("ram")) && _file.EndsWith(".s19") && Settings.Default.AutoForce && !_path.Contains("-force") && 
-                error.ToString().Contains("Invalid device type"))
-            {
-                if (_form != null) _form.OutputBox.AddLine("Failed. Retry with '-force' option", Color.Orange, true);
-                _path += " -force";
-                Restart();
-            }
-            else
-            {
-                if (_form != null) _form.OutputBox.AddLine("Failed: " + errorMessage, Color.Red, true);
-                _lastError = errorMessage;
-            }
+            ReportFailure(upload.Request, error);
+            return;
         }
 
-        public void SetTransferFinished()
+        var elapsed = DateTime.UtcNow - upload.Started;
+        double speed = Math.Round(upload.Size / 1024D / 1024D / elapsed.TotalSeconds, 2);
+        form?.OutputBox.AddLine($"Finished in {Math.Round(elapsed.TotalSeconds)}s ({speed}MB/s)", Color.Green, true);
+        TransferTotalTimeSec += (int)Math.Round(elapsed.TotalSeconds);
+        TransferTotalKiloByte += (int)(upload.Size / 1024);
+        ActiveError = false;
+        _upload = null;
+        CloseUpload(upload, cancel: false);
+        ShowIdle();
+
+        if (form != null && Settings.Default.CheckFpgaCompatibility &&
+            upload.Request.File.EndsWith(".s19", StringComparison.OrdinalIgnoreCase))
+            form.StartFpgaCheck(upload.Request.Host, upload.Request.File);
+    }
+
+    private void ReportFailure(TransferRequest request, TftpTransferError error)
+    {
+        string response = error.ToString() ?? "";
+        if ((request.Path.StartsWith("cpu") || request.Path.StartsWith("ram")) &&
+            request.File.EndsWith(".s19") && Settings.Default.AutoForce &&
+            !request.Path.Contains("-force") && response.Contains("Invalid device type"))
         {
-            if (!_transferInProgress)
-            {
-                AddDebugLog("SetTransferFinished() but _transferInProgress = false", Color.Gray);
-                return;
-            }
-            TimeSpan transferTime = DateTime.UtcNow- _startTime;
-            double speed = Math.Round(_lastFileSize/1024D/1024D/transferTime.TotalSeconds, 2);
-            if (_form != null) _form.OutputBox.AddLine("Finished in " + Math.Round(transferTime.TotalSeconds) + "s (" + speed + "MB/s)", Color.Green, true);
-            _transferTotalTimeSec += (int)Math.Round(transferTime.TotalSeconds);
-            _transferTotalkiloByte += (int)(_lastFileSize / 1024);
-            _activeError = false;
-            StopTransfer();
-
-            // Check FPGA compatibility for S19 files
-            if (Settings.Default.CheckFpgaCompatibility && 
-                _file != null && _file.EndsWith(".s19", StringComparison.OrdinalIgnoreCase))
-            {
-                // Start FPGA check and update button
-                var cancellationToken = FpgaCompatibilityChecker.StartCheck(_form);
-                if (_form != null)
-                {
-                    _form.SetTransferStateButtonText("Cancel FPGA");
-                }
-                
-                Task.Run(() => FpgaCompatibilityChecker.CheckCompatibilityAsync(_address, _form?.OutputBox, _file, _form, cancellationToken));
-            }
+            form?.OutputBox.AddLine("Failed. Retry with '-force' option", Color.Orange, true);
+            StartTransfer(request with { Path = request.Path + " -force" });
+            return;
         }
 
-        public void transfer_OnProgress(ITftpTransfer transfer, TftpTransferProgress progress)
-        {
-            if (transfer.UserContext != null)
-            {
-                FlexTftpForm form = (FlexTftpForm)transfer.UserContext;
+        LastError = ErrorMessageTranslator.TranslateError(response);
+        form?.OutputBox.AddLine("Failed: " + LastError, Color.Red, true);
+    }
 
-                if (!_transferInProgress)
-                {
-                    AddDebugLog("transfer_OnProgress() but _transferInProgress = false", Color.Gray);
-                    return;
-                }
-
-                object[] parametersArray = new object[] { progress };
-                form.Invoke(_delegateProgress, parametersArray);
-            }
-            else
-            {
-                UpdateProgress(progress);
-            }
-        }
-
-        public void transfer_OnError(ITftpTransfer transfer, TftpTransferError error)
-        {
-            if (transfer.UserContext != null)
-            {
-                FlexTftpForm form = (FlexTftpForm)transfer.UserContext;
-
-                if (!_transferInProgress)
-                {
-                    AddDebugLog("transfer_OnError() but _transferInProgress = false", Color.Gray);
-                    return;
-                }
-
-                object[] parametersArray = new object[] { error };
-                form.Invoke(_delegateError, parametersArray);
-            }
-            else
-            {
-                SetTransferFailed(error);
-            }
-        }
-
-        public void transfer_OnFinshed(ITftpTransfer transfer)
-        {
-            if (transfer.UserContext != null)
-            {
-                FlexTftpForm form = (FlexTftpForm)transfer.UserContext;
-
-                if (!_transferInProgress)
-                {
-                    AddDebugLog("transfer_OnFinshed() but _transferInProgress = false", Color.Gray);
-                    return;
-                }
-
-                form.Invoke(new MethodInvoker(SetTransferFinished));
-            }
-            else
-            {
-                SetTransferFinished();
-            }
-        }
-
-        public void CloseAfterwards(bool enabled, int delay)
-        {
-            _closeAfterwards = enabled;
-            _closeTimerCount = delay == 0 ? 1 : delay;
-        }
+    private sealed class Upload(TransferRequest request, ITftpTransfer connection, FileStream stream, long size)
+    {
+        internal TransferRequest Request { get; } = request;
+        internal ITftpTransfer Connection { get; } = connection;
+        internal FileStream Stream { get; } = stream;
+        internal long Size { get; } = size;
+        internal DateTime Started { get; } = DateTime.UtcNow;
+        internal TaskCompletionSource<TftpTransferError?> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal int Percentage;
+        internal int ProgressQueued;
     }
 }
