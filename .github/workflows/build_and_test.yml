@@ -1,44 +1,61 @@
 name: Build and Test
 
-on: [push]
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['**']
 
-env:
-  Solution_Name: FlexTFTP
-  Test_Project_Path: Tests\Tests.csproj
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-
   build:
-
-    strategy:
-      matrix:
-        configuration: [Release]
-
+    name: Windows Release build and tests
     runs-on: windows-latest
+    timeout-minutes: 15
 
     steps:
-    - name: Checkout
-      uses: actions/checkout@v6
-      with:
-        fetch-depth: 0
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
-    - name: Install .NET Core
-      uses: actions/setup-dotnet@v5
-      with:
-        dotnet-version: |
-          8.0.x
-        cache: true
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
 
-    - name: Setup MSBuild.exe
-      uses: microsoft/setup-msbuild@v3
+      - name: Build solution
+        run: dotnet build FlexTFTP.sln --configuration Release
 
-    - name: Setup NuGet
-      uses: nuget/setup-nuget@v4
-      with:
-          nuget-version: '5.x'
+      - name: Run unit tests
+        run: >
+          dotnet test Tests/Tests.csproj --configuration Release --no-build
+          --logger "trx;LogFileName=tests.trx" --results-directory TestResults
+          -- RunConfiguration.TreatNoTestsAsError=true
 
-    - name: Restore NuGet packages
-      run: nuget restore ${{ env.Solution_Name }}.sln
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults/*.trx
+          if-no-files-found: ignore
 
-    - name: Execute unit tests
-      run: dotnet test
+      - name: Publish Windows executable
+        run: >
+          dotnet publish FlexTFTP/FlexTFTP.csproj --configuration Release
+          -p:PublishProfile=FolderProfile --output artifacts/FlexTFTP
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v7
+        with:
+          name: FlexTFTP-win-x64
+          path: artifacts/FlexTFTP/FlexTFTP.exe
+          if-no-files-found: error
