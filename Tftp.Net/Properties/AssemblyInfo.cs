@@ -2,9 +2,8 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-// Allgemeine Informationen über eine Assembly werden über die folgenden 
-// Attribute gesteuert. Ändern Sie diese Attributwerte, um die Informationen zu ändern,
-// die mit einer Assembly verknüpft sind.
+// The following attributes provide general information about this assembly.
+// Update their values to change the assembly metadata.
 [assembly: AssemblyTitle("Tftp.Net")]
 [assembly: AssemblyDescription("A .NET# library that allows you to easily integrate a TFTP Client or TFTP Server in your application")]
 [assembly: AssemblyConfiguration("")]
@@ -14,23 +13,21 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
-// Durch Festlegen von ComVisible auf "false" werden die Typen in dieser Assembly unsichtbar 
-// für COM-Komponenten. Wenn Sie auf einen Typ in dieser Assembly von 
-// COM zugreifen müssen, legen Sie das ComVisible-Attribut für diesen Typ auf "true" fest.
+// Setting ComVisible to false hides the types in this assembly from COM.
+// To expose a type to COM, set its ComVisible attribute to true.
 [assembly: ComVisible(false)]
 
-// Die folgende GUID bestimmt die ID der Typbibliothek, wenn dieses Projekt für COM verfügbar gemacht wird
+// This GUID identifies the type library if the project is exposed to COM.
 [assembly: Guid("abe46063-e48d-4197-9248-339cccb4dfef")]
 
-// Versionsinformationen für eine Assembly bestehen aus den folgenden vier Werten:
+// An assembly version consists of four values.
 //
-//      Hauptversion
-//      Nebenversion 
-//      Buildnummer
+//      Major version
+//      Minor version
+//      Build number
 //      Revision
 //
-// Sie können alle Werte angeben oder die standardmäßigen Build- und Revisionsnummern 
-// übernehmen, indem Sie "*" eingeben:
+// Specify all four values or use "*" for the default build and revision numbers.
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("1.3.0.0")]
 [assembly: AssemblyFileVersion("1.3.0.0")]

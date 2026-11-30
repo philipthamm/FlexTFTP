@@ -268,10 +268,9 @@ namespace FlexTFTP
             // Parse S-Record target path
             //---------------------------
 
-            // If base file target changes (e.g. cpu/application/3 -> fpga/application)
-            // we should reenable Auto Path option even if it was disabled by user
-            // if TypDependendAutoPath settings option is enabled.
-            bool typeDependendAutoPath = false;
+            // If type-dependent Auto Path is enabled, switching base targets
+            // (such as from cpu/application/3 to fpga/application) re-enables Auto Path.
+            bool autoPathReenabled = false;
             if (!Settings.Default.AutoPath && Settings.Default.TypeDependendAutpPath && 
                 parsedPath != null && previousTargetPath != null && parsedPath.Length > 0 && previousTargetPath.Length > 0)
             {
@@ -280,11 +279,11 @@ namespace FlexTFTP
 
                 if(previousTargetPathPart != currentTargetPathPart)
                 {
-                    typeDependendAutoPath = true;
+                    autoPathReenabled = true;
                     SetSettingAutoPath(true); // This will cause SetAutoPath() -> Skip the call below
                 }
             }
-            if (Settings.Default.AutoPath && !typeDependendAutoPath)
+            if (Settings.Default.AutoPath && !autoPathReenabled)
             {
                 SetAutoPath(_openedPath);
             }
