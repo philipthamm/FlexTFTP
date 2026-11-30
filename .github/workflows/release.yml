@@ -76,16 +76,34 @@ jobs:
           pull=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number")
           head=$(jq -er --arg repo "$GITHUB_REPOSITORY" --arg branch "$RELEASE_BRANCH" '
             select(.state == "open" and .draft == false and .base.ref == "main" and
-              .head.repo.full_name == $repo and .head.ref == $branch) | .head.sha
+              .user.login == "github-actions[bot]" and .head.repo.full_name == $repo and .head.ref == $branch) | .head.sha
           ' <<< "$pull")
 
-          # Pull requests opened with GITHUB_TOKEN need an explicit CI run.
-          run_id=$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/build_and_test.yml/dispatches" \
-            -f ref="$RELEASE_BRANCH" --jq .workflow_run_id)
+          # The required check must come from the release pull request's own CI run.
+          for attempt in {1..20}; do
+            run_id=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/build_and_test.yml/runs" \
+              -f event=pull_request -f branch="$RELEASE_BRANCH" -f head_sha="$head" |
+              jq -r --argjson number "$number" --arg repo "$GITHUB_REPOSITORY" '
+                first(.workflow_runs[] | select(.head_repository.full_name == $repo and
+                  any(.pull_requests[]; .number == $number))) | .id // empty
+              ')
+            if [[ "$run_id" =~ ^[0-9]+$ ]]; then
+              break
+            fi
+            sleep 3
+          done
           [[ "$run_id" =~ ^[0-9]+$ ]]
-          tested_head=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq .head_sha)
-          [[ "$tested_head" == "$head" ]]
+
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$run_id"
+          if [[ "$(gh api "$run" --jq .conclusion)" == action_required ]]; then
+            if ! gh api --method POST "$run/approve" > /dev/null; then
+              printf 'GitHub is waiting for approval of [the Windows CI run](%s/%s/actions/runs/%s).\n' \
+                "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run_id" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            while [[ "$(gh api "$run" --jq .conclusion)" == action_required ]]; do
+              sleep 10
+            done
+          fi
           gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --interval 5 --exit-status
           gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --merge --match-head-commit "$head"
 
