@@ -12,6 +12,13 @@ public partial class FlexTftpForm
         _processedPath = filePath;
         try
         {
+            if (filePath == _openedPath && OutputBox.PathIsKnown(filePath))
+            {
+                if (Settings.Default.AutoPath && TargetPathParser.GetTargetPath(filePath) is { } knownPath && knownPath != _targetPath)
+                    ApplyAutoPath(knownPath);
+                return;
+            }
+
             if (!File.Exists(filePath))
             {
                 if (filePath.Length > 0)
@@ -21,13 +28,6 @@ public partial class FlexTftpForm
             }
 
             string? parsedPath = TargetPathParser.GetTargetPath(filePath);
-            if (filePath == _openedPath && OutputBox.PathIsKnown(filePath))
-            {
-                if (Settings.Default.AutoPath && parsedPath != null && _targetPath != parsedPath)
-                    ApplyAutoPath(parsedPath);
-                return;
-            }
-
             string previousTargetPath = _targetPath;
             ShowSelectedFile(filePath);
             UpdateAutoPath(parsedPath, previousTargetPath);
