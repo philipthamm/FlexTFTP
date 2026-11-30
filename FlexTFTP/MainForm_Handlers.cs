@@ -249,24 +249,15 @@ namespace FlexTFTP
 
         private void pictureBoxSettings_Click(object sender, EventArgs e)
         {
-            var settingsForm = new SettingsForm();
-            settingsForm.ShowDialog(this);
-        }
-
-        private void hotInfo_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
-        {
+            using var settingsForm = new SettingsForm();
+            _settingsOpen = true;
             try
             {
-                var ps = new ProcessStartInfo(_hotInfoLink)
-                {
-                    UseShellExecute = true,
-                    Verb = "open"
-                };
-                Process.Start(ps);
+                settingsForm.ShowDialog(this);
             }
-            catch (InvalidOperationException)
+            finally
             {
-
+                _settingsOpen = false;
             }
         }
 

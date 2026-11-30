@@ -6,6 +6,8 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
+using Velopack;
+using Velopack.Locators;
 
 namespace FlexTFTP
 {
@@ -56,6 +58,13 @@ namespace FlexTFTP
         [STAThread]
         static void Main()
         {
+            bool restarted = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("VELOPACK_RESTART"));
+            var locator = new WindowsVelopackLocator(null, null);
+            VelopackApp.Build().SetLocator(locator).SetAutoApplyOnStartup(false).Run();
+
+            var updater = new Updater(locator);
+            if (updater.IsInstalled)
+                UserData.RestoreLegacyBackup(UserData.ConfigPath);
 
             string[] args = Environment.GetCommandLineArgs();
             bool pingDevice = false;
@@ -411,7 +420,7 @@ namespace FlexTFTP
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
 
-                FlexTftpForm form = new FlexTftpForm();
+                FlexTftpForm form = new FlexTftpForm(updater, restarted);
 
                 Application.Run(form);
 

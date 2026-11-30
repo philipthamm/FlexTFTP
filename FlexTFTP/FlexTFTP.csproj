@@ -10,7 +10,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
-    <Version>5.2.0.0</Version>
+    <Version>5.2.0</Version>
+    <!-- Keep the Windows user settings directory across installed releases and channel changes. -->
+    <AssemblyVersion>5.2.0.0</AssemblyVersion>
     <ApplicationIcon>cow_ufo_v5.ico</ApplicationIcon>
   </PropertyGroup>
 
@@ -30,11 +32,33 @@
     <PackageReference Include="Microsoft-WindowsAPICodePack-Core" Version="1.1.5" />
     <PackageReference Include="Microsoft-WindowsAPICodePack-Shell" Version="1.1.5" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="Nito.AsyncEx.Context" Version="5.1.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Tftp.Net\Tftp.Net.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
+    <None Update="Licenses/*" TargetPath="licenses/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../Tftp.Net/license.md" Link="licenses/Tftp.Net.md" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="IncludeRuntimeLicenses" BeforeTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <RuntimeLicenseFile Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE*;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES*"
+                          Condition="'%(ResolvedRuntimePack.PackageDirectory)' != ''">
+        <PackageId>%(ResolvedRuntimePack.NuGetPackageId)</PackageId>
+      </RuntimeLicenseFile>
+      <ResolvedFileToPublish Include="@(RuntimeLicenseFile)">
+        <RelativePath>licenses/%(RuntimeLicenseFile.PackageId)/%(RuntimeLicenseFile.Filename)%(RuntimeLicenseFile.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 
 </Project>

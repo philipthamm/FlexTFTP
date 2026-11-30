@@ -47,9 +47,6 @@
     <Setting Name="LastOpenedFile" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>
-    <Setting Name="UpdateURL" Type="System.String" Scope="User">
-      <Value Profile="(Default)">https://api.github.com/repos/PhilipU/FlexTFTP/releases</Value>
-    </Setting>
     <Setting Name="UpdateEnabled" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>
@@ -61,6 +58,9 @@
     </Setting>
     <Setting Name="AutoUpdate" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
+    </Setting>
+    <Setting Name="UpdateChannel" Type="System.String" Scope="User">
+      <Value Profile="(Default)"></Value>
     </Setting>
     <Setting Name="UpdateBetaRing" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>

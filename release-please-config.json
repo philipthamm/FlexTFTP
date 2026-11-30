@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.6.0/schemas/config.json",
+  "bootstrap-sha": "10e2c58894a616e4b356bd45bdbbc5946d6baf00",
+  "draft": true,
+  "changelog-type": "github",
+  "include-component-in-tag": false,
+  "always-update": true,
+  "pull-request-header": "Prepare the FlexTFTP release.",
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "extra-files": [
+        {
+          "type": "xml",
+          "path": "FlexTFTP/FlexTFTP.csproj",
+          "xpath": "/Project/PropertyGroup/Version"
+        }
+      ]
+    }
+  }
+}
