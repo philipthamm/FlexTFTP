@@ -1,4 +1,3 @@
-using System.Text;
 using FlexTFTP;
 using NUnit.Framework;
 
@@ -10,24 +9,23 @@ public sealed class FirmwareTests
     [Test]
     public void ReadsTheFirstTargetAndListsKnownImagesInFileOrder()
     {
-        const string application = "3-01050A01_application.s19";
+        const string distribution = "3-01050A01_distribution.s19";
         const string fallback = "3-01050A01_fallback.s19";
-        var directory = Directory.CreateTempSubdirectory("flextftp-firmware-");
+        string fixture = FixturePath("synthetic-multi-target.s19");
+
+        Assert.That(TargetPathParser.GetTargetPath(fixture), Is.EqualTo("cpu/distribution"));
+        Assert.That(SRecord.ReadKnownHeaders(fixture), Is.EqualTo(new[] { distribution, fallback }));
+
+        string file = Path.GetTempFileName();
         try
         {
-            string file = Path.Combine(directory.FullName, "firmware.s19");
-            File.WriteAllLines(file, [Header(application), "S1130000", Header("unknown"), Header(fallback)]);
-
-            Assert.That(TargetPathParser.GetTargetPath(file), Is.EqualTo("cpu/application"));
-            Assert.That(SRecord.ReadKnownHeaders(file), Is.EqualTo(new[] { application, fallback }));
-
-            File.WriteAllLines(file, ["S1130000", Header(application)]);
+            File.WriteAllLines(file, File.ReadLines(fixture).Skip(1));
             Assert.That(TargetPathParser.GetTargetPath(file), Is.Null);
-            Assert.That(SRecord.ReadKnownHeaders(file), Is.EqualTo(new[] { application }));
+            Assert.That(SRecord.ReadKnownHeaders(file), Is.EqualTo(new[] { fallback }));
         }
         finally
         {
-            directory.Delete(recursive: true);
+            File.Delete(file);
         }
     }
 
@@ -98,6 +96,6 @@ public sealed class FirmwareTests
         }
     }
 
-    internal static string Header(string name) =>
-        "S0" + (name.Length + 3).ToString("X2") + "0000" + Convert.ToHexString(Encoding.ASCII.GetBytes(name)) + "00";
+    internal static string FixturePath(string name) =>
+        Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", name);
 }

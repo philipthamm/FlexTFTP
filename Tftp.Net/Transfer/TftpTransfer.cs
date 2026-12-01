@@ -145,7 +145,11 @@ namespace Tftp.Net.Transfer
         public virtual TimeSpan RetryTimeout 
         {
             get { return TimeSpan.FromSeconds(NegotiatedOptions != null ? NegotiatedOptions.Timeout : ProposedOptions.Timeout); }
-            set { ThrowExceptionIfTransferAlreadyStarted(); ProposedOptions.Timeout = value.Seconds; }
+            set
+            {
+                ThrowExceptionIfTransferAlreadyStarted();
+                ProposedOptions.Timeout = (int)value.TotalSeconds;
+            }
         }
 
         public virtual long ExpectedSize 
