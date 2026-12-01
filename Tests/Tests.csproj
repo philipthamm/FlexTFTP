@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FlexTFTP\FlexTFTP.csproj" />
+    <None Update="Fixtures/*.s19;Fixtures/*.FPGA;Fixtures/*.FPGA2" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
